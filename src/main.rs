@@ -54,19 +54,19 @@ fn main() {
     match cli.algorithm {
         Algorithm::Rsa { message, p, q } => {
             if message.trim().chars().all(|c| c.is_ascii_digit()) {
-                rsa::demo::run_rsa_demo(&message, &p, &q);
+                rsa::examples::run_rsa_demo(&message, &p, &q);
             } else {
-                rsa::demo::run_rsa_demo_text(&message, &p, &q);
+                rsa::examples::run_rsa_demo_text(&message, &p, &q);
             }
         }
         Algorithm::Sha256 { message } => {
             if message.chars().all(|c| c.is_ascii_hexdigit()) && message.len() % 2 == 0 && !message.is_empty() {
                 match hex::decode(&message) {
-                    Ok(bytes) => sha256::demo::run_sha256_demo(bytes),
-                    Err(_) => sha256::demo::run_sha256_demo_text(&message),
+                    Ok(bytes) => sha256::examples::run_sha256_demo(bytes),
+                    Err(_) => sha256::examples::run_sha256_demo_text(&message),
                 }
             } else {
-                sha256::demo::run_sha256_demo_text(&message);
+                sha256::examples::run_sha256_demo_text(&message);
             }
         }
         Algorithm::Ecc { key, curve } => {

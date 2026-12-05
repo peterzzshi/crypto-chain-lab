@@ -1,5 +1,5 @@
 use encryption_demo::ecc::constants::secp256k1;
-use encryption_demo::schnorr::schnorr::{
+use encryption_demo::schnorr::{
     has_even_y, lift_x, sign, sign_with_steps, tagged_hash, verify,
 };
 use num_bigint::BigUint;

@@ -1,5 +1,5 @@
 use encryption_demo::ecc::constants::secp256k1;
-use encryption_demo::mpc::mpc::{reconstruct, split, Share};
+use encryption_demo::mpc::{reconstruct, split, Share};
 
 fn n() -> num_bigint::BigUint {
     secp256k1().n

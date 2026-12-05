@@ -7,10 +7,7 @@ use crate::ecc::constants::secp256k1;
 use crate::ecc::key_generation::keypair_from_hex;
 use crate::ecc::math_utils::{point_to_str, scalar_mul_with_steps};
 use crate::ecc::types::CurvePoint;
-use crate::rsa::encryption::{decrypt, encrypt};
-use crate::rsa::key_generation::generate_keypair;
-use crate::rsa::math_utils::is_prime;
-use crate::rsa::text_encoding::number_to_text;
+use crate::rsa::{decrypt, encrypt, generate_keypair, is_prime, number_to_text, RsaKeyPairResult, RsaStep};
 use crate::blockchain::{
     chain::{create_genesis, mine_next_block, tamper_block, validate_chain},
     merkle::merkle_root,
@@ -19,34 +16,18 @@ use crate::blockchain::{
 use crate::ecc::ecdsa::{sign as ecdsa_sign_inner, verify as ecdsa_verify_inner};
 use crate::ecc::types::{EcdsaSignResult, EcdsaVerifyResult};
 use crate::keccak256::keccak256_with_steps;
-use crate::sha256::compression::compress_block;
-use crate::sha256::constants::INITIAL_HASH;
-use crate::sha256::math_utils::words_to_hex;
-use crate::sha256::preprocessing::preprocess_message;
-use crate::aes128::demo::run_aes128_demo;
-use crate::aes128::types::Aes128DemoResult;
-use crate::schnorr::schnorr::{sign_with_steps, verify as schnorr_verify_inner};
-use crate::schnorr::types::{SchnorrSignResult, SchnorrVerifyResult};
-use crate::mpc::mpc::{reconstruct as mpc_reconstruct, split as mpc_split, Share};
-use crate::mpc::types::{MpcShareInfo, MpcSplitDemoResult};
+use crate::sha256::{compress_block, preprocess_message, words_to_hex, Sha256DemoResult, Sha256Step, INITIAL_HASH};
+use crate::aes128::{run_aes128_demo, Aes128DemoResult};
+use crate::schnorr::{sign_with_steps, verify as schnorr_verify_inner, SchnorrSignResult, SchnorrVerifyResult};
+use crate::mpc::{reconstruct as mpc_reconstruct, split as mpc_split, MpcShareInfo, MpcSplitDemoResult, Share};
 
 fn to_json<T: Serialize>(value: &T) -> String {
     serde_json::to_string(value).unwrap_or_else(|_| "{}".to_string())
 }
 
 // ============================================================================
-// RSA Types
+// WASM-Specific Types (for block-based text encryption)
 // ============================================================================
-
-#[derive(Serialize, Deserialize)]
-pub struct RsaKeyPairResult {
-    pub n: String,
-    pub e: String,
-    pub d: String,
-    pub p: String,
-    pub q: String,
-    pub phi_n: String,
-}
 
 #[derive(Serialize, Deserialize)]
 pub struct RsaBlock {
@@ -57,17 +38,9 @@ pub struct RsaBlock {
     pub decrypted_number: String,
 }
 
+// WASM Result wrapper that extends RsaDemoResult with blocks
 #[derive(Serialize, Deserialize)]
-pub struct RsaStep {
-    pub step_number: u32,
-    pub title: String,
-    pub description: String,
-    pub formula: String,
-    pub result: String,
-}
-
-#[derive(Serialize, Deserialize)]
-pub struct RsaDemoResult {
+pub struct RsaDemoResultWithBlocks {
     pub success: bool,
     pub error: Option<String>,
     pub original_message: String,
@@ -80,8 +53,12 @@ pub struct RsaDemoResult {
     pub blocks: Vec<RsaBlock>,
 }
 
-fn rsa_error(msg: String, orig: String, message_number: String) -> RsaDemoResult {
-    RsaDemoResult {
+// ============================================================================
+// Helper Functions
+// ============================================================================
+
+fn rsa_error(msg: String, orig: String, message_number: String) -> RsaDemoResultWithBlocks {
+    RsaDemoResultWithBlocks {
         success: false,
         error: Some(msg),
         original_message: orig,
@@ -93,29 +70,6 @@ fn rsa_error(msg: String, orig: String, message_number: String) -> RsaDemoResult
         steps: vec![],
         blocks: vec![],
     }
-}
-
-// ============================================================================
-// SHA-256 Types
-// ============================================================================
-
-#[derive(Serialize, Deserialize)]
-pub struct Sha256Step {
-    pub step_number: u32,
-    pub title: String,
-    pub description: String,
-    pub data: Vec<String>,
-}
-
-#[derive(Serialize, Deserialize)]
-pub struct Sha256DemoResult {
-    pub success: bool,
-    pub error: Option<String>,
-    pub original_message: String,
-    pub message_bytes: Vec<u8>,
-    pub hash: String,
-    pub hash_words: Vec<String>,
-    pub steps: Vec<Sha256Step>,
 }
 
 // ============================================================================
@@ -229,7 +183,7 @@ fn run_rsa_demo_internal(
     message_number: BigUint,
     p: BigUint,
     q: BigUint,
-) -> RsaDemoResult {
+) -> RsaDemoResultWithBlocks {
     let mut steps = Vec::new();
     let orig = message_text.clone().unwrap_or_else(|| fmt_bigint(&message_number));
 
@@ -367,7 +321,7 @@ fn run_rsa_demo_internal(
             result: if all_ok { "\u{2713} Success!".to_string() } else { "\u{2717} Failed!".to_string() },
         });
 
-        return RsaDemoResult {
+        return RsaDemoResultWithBlocks {
             success: all_ok,
             error: None,
             original_message: orig,
@@ -390,7 +344,7 @@ fn run_rsa_demo_internal(
 
     // NUMBER MODE: single-integer RSA
     if message_number >= n {
-        return RsaDemoResult {
+        return RsaDemoResultWithBlocks {
             success: false,
             error: Some(format!("Message integer ({}) \u{2265} n ({}). RSA requires m < n \u{2014} use larger primes or a shorter message.", fmt_bigint(&message_number), fmt_bigint(&n))),
             original_message: orig,
@@ -448,7 +402,7 @@ fn run_rsa_demo_internal(
         },
     });
 
-    RsaDemoResult {
+    RsaDemoResultWithBlocks {
         success,
         error: None,
         original_message: orig,
@@ -794,7 +748,7 @@ fn run_ecc_weierstrass_internal(
     gy: BigUint,
 ) -> EccDemoResult {
     use num_traits::{ToPrimitive, Zero};
-    use crate::rsa::math_utils::is_prime;
+    use crate::rsa::is_prime;
     use crate::ecc::validation::point_is_on_curve;
     use crate::ecc::types::{AffinePoint, CurveParams};
 
@@ -1229,11 +1183,11 @@ pub fn schnorr_verify(pubkey_x_hex: &str, r_hex: &str, s_hex: &str, message: &st
 // BLS12-381 WASM Functions
 // ============================================================================
 
-use crate::bls::bls::{
+use crate::bls::{
     aggregate_signatures as bls_aggregate, sign as bls_sign_inner,
     verify as bls_verify_inner, verify_aggregate as bls_verify_aggregate_inner,
+    BlsAggregateDemoResult, BlsSignResult, BlsSignerInfo, BlsVerifyResult,
 };
-use crate::bls::types::{BlsAggregateDemoResult, BlsSignResult, BlsSignerInfo, BlsVerifyResult};
 
 fn parse_hex_privkey_bls(s: &str) -> Option<[u8; 32]> {
     let clean = s.trim_start_matches("0x").trim_start_matches("0X");

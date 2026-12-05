@@ -1,5 +1,5 @@
 use serde::Serialize;
-use crate::sha256::{preprocessing::preprocess_message, compression::compress_block, constants::INITIAL_HASH, math_utils::words_to_hex};
+use crate::sha256::{preprocess_message, compress_block, words_to_hex, INITIAL_HASH};
 
 #[derive(Serialize)]
 pub struct MerkleResult {

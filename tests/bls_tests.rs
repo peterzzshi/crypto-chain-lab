@@ -1,4 +1,4 @@
-use encryption_demo::bls::bls::{aggregate_signatures, sign, verify, verify_aggregate};
+use encryption_demo::bls::{aggregate_signatures, sign, verify, verify_aggregate};
 
 fn privkey(byte: u8) -> [u8; 32] {
     let mut k = [0u8; 32];

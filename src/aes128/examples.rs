@@ -1,10 +1,8 @@
-use super::cipher::{
-    add_round_key, bytes_to_state, decrypt_block, mix_columns, shift_rows,
-    state_to_bytes, sub_bytes,
+use super::algorithm::{
+    add_round_key, bytes_to_hex, bytes_to_state, decrypt_block, expand_key, mix_columns,
+    round_key, shift_rows, state_to_bytes, state_to_row_strings, sub_bytes, Aes128DemoResult,
+    Aes128Step,
 };
-use super::key_schedule::{expand_key, round_key};
-use super::math_utils::{bytes_to_hex, state_to_row_strings};
-use super::types::{Aes128DemoResult, Aes128Step};
 
 pub fn run_aes128_demo(plaintext: &[u8; 16], key: &[u8; 16]) -> Aes128DemoResult {
     let mut steps: Vec<Aes128Step> = Vec::new();

@@ -1,7 +1,4 @@
-use encryption_demo::sha256::compression::compress_block;
-use encryption_demo::sha256::constants::INITIAL_HASH;
-use encryption_demo::sha256::math_utils::words_to_hex;
-use encryption_demo::sha256::preprocessing::preprocess_message;
+use encryption_demo::sha256::{compress_block, preprocess_message, words_to_hex, INITIAL_HASH};
 
 fn sha256_native(input: &[u8]) -> String {
     let processed = preprocess_message(input);

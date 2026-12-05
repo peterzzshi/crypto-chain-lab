@@ -1,10 +1,5 @@
 use crate::keccak256::keccak256;
-use crate::sha256::{
-    compression::compress_block,
-    constants::INITIAL_HASH,
-    math_utils::words_to_hex,
-    preprocessing::preprocess_message,
-};
+use crate::sha256::{compress_block, preprocess_message, words_to_hex, INITIAL_HASH};
 
 pub fn hash_bytes(data: &[u8], algo: &str) -> String {
     match algo {
