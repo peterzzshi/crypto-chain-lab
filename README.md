@@ -2,6 +2,18 @@
 
 Implementing cryptographic primitives **from scratch** in Rust and exposing them as interactive WebAssembly demos — including a fully working Proof-of-Work blockchain built on top of those primitives.
 
+## Why This Matters Now
+
+Recent breakthroughs in [AI-accelerated cryptanalysis](https://www.nature.com/articles/d41586-026-03875-6) have demonstrated that cryptographic assumptions break faster than expected — theoretical attacks on [post-quantum standards in 77 seconds](https://ia.acs.org.au/article/2026/gone-in-77-seconds--ai-now-hacking-faster-than-humans.html), and [new mathematical approaches to problems previously considered intractable](https://www.nature.com/articles/d41586-026-03913-3).
+
+This project implements cryptographic primitives from first principles to understand protocol evolution: classical (RSA, ECDSA) → modern (Schnorr, BLS) → threshold (MPC). As standards shift, foundational literacy becomes more valuable, not less.
+
+**What you'll learn:**
+- Why ECDSA vs Schnorr vs BLS — signature equation differences, aggregation properties, proof models
+- How threshold signing (Shamir MPC) prevents single-point key compromise
+- What blockchains actually validate (hash linkage, Merkle roots, difficulty)
+- Where production libraries abstract complexity (and what they're abstracting)
+
 ## 🎯 What's inside
 
 | Primitive            | What it shows                                                                                |
@@ -22,9 +34,9 @@ Implementing cryptographic primitives **from scratch** in Rust and exposing them
 
 The following extension is planned but requires a study phase before implementation:
 
-| Planned extension | Milestone                                                                                                  | Status      |
-|-------------------|------------------------------------------------------------------------------------------------------------|-------------|
-| ZK attestation    | Add an educational age/balance attestation and document the proving, verification, and privacy assumptions | Not started |
+| Planned extension | Milestone                                                                                                  | Status      | Priority |
+|-------------------|------------------------------------------------------------------------------------------------------------|-------------|----------|
+| ZK attestation    | Educational Groth16 verifier; prove age > 18 without revealing value; explore quantum-resistant ZK constructions | Not started | **High** (security + privacy + post-quantum intersection) |
 
 **Note:** The cryptographic code is educational and should not be used for production key management or encryption.
 

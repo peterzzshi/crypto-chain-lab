@@ -177,3 +177,11 @@ exhaustion + extraNonce extension.
 
 The ZK extension requires a study step (Groth16 proving system, elliptic curve pairings) before
 implementation. Schnorr and Shamir can be built against the existing secp256k1 primitives.
+
+### Post-Quantum Cryptography (Awareness)
+
+Recent advances in AI-accelerated cryptanalysis and quantum computing (Nov 2026 Anthropic ML-KEM/ML-DSA theoretical break) highlight the transition toward post-quantum primitives. This project focuses on classical and modern cryptography to establish foundational literacy — understanding these tradeoffs is prerequisite to evaluating post-quantum candidates (lattice-based, hash-based, code-based cryptography).
+
+The planned ZK attestation extension will explore quantum-resistant constructions where applicable (hash-based commitments, lattice-based zero-knowledge proofs).
+
+**Current state:** Classical understanding complete. Post-quantum candidates require study phase before implementation.

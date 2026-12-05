@@ -1,7 +1,7 @@
 [build]
 target = "web/index.html"
 dist = "web/dist"
-public_url = "/"
+public_url = "/crypto-chain-lab/"
 
 [watch]
 ignore = ["web/js", "web/pkg", "web/dist"]
