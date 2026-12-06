@@ -64,11 +64,10 @@ npm run build
 # Output: web/dist/
 ```
 
-### CLI demos
+### Tests
 
 ```bash
-cargo run -- rsa    --message "Hi" -p 251 -q 241
-cargo run -- sha256 --message "Hello, World!"
+cargo test
 ```
 
 ## 📁 Project structure

@@ -1,10 +1,10 @@
-use encryption_demo::sha256::{compress_block, preprocess_message, words_to_hex, INITIAL_HASH};
+use encryption_demo::sha256::{INITIAL_HASH, compress_block, preprocess_message, words_to_hex};
 
 fn sha256_native(input: &[u8]) -> String {
     let processed = preprocess_message(input);
     let mut hash = INITIAL_HASH;
     for block in &processed.blocks {
-        hash = compress_block(hash, block, false);
+        hash = compress_block(hash, block);
     }
     words_to_hex(&hash)
 }
@@ -13,7 +13,7 @@ fn sha256_reference(input: &[u8]) -> String {
     use sha2::{Digest, Sha256};
     let mut hasher = Sha256::new();
     hasher.update(input);
-    format!("{:x}", hasher.finalize())
+    hex::encode(hasher.finalize())
 }
 
 #[test]

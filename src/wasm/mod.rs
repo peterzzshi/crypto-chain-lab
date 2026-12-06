@@ -3,23 +3,23 @@ use num_traits::{One, Zero};
 use serde::{Deserialize, Serialize};
 use wasm_bindgen::prelude::*;
 
-use crate::ecc::constants::secp256k1;
-use crate::ecc::key_generation::keypair_from_hex;
-use crate::ecc::math_utils::{point_to_str, scalar_mul_with_steps};
-use crate::ecc::types::CurvePoint;
-use crate::rsa::{decrypt, encrypt, generate_keypair, is_prime, number_to_text, RsaKeyPairResult, RsaStep};
+use crate::aes128::{Aes128DemoResult, run_aes128_demo};
 use crate::blockchain::{
     chain::{create_genesis, mine_next_block, tamper_block, validate_chain},
     merkle::merkle_root,
     types::{Chain, ChainResult, MineBlockResult},
 };
+use crate::ecc::constants::secp256k1;
 use crate::ecc::ecdsa::{sign as ecdsa_sign_inner, verify as ecdsa_verify_inner};
+use crate::ecc::key_generation::keypair_from_hex;
+use crate::ecc::math_utils::{point_to_str, scalar_mul_with_steps};
+use crate::ecc::types::CurvePoint;
 use crate::ecc::types::{EcdsaSignResult, EcdsaVerifyResult};
 use crate::keccak256::keccak256_with_steps;
-use crate::sha256::{compress_block, preprocess_message, words_to_hex, Sha256DemoResult, Sha256Step, INITIAL_HASH};
-use crate::aes128::{run_aes128_demo, Aes128DemoResult};
-use crate::schnorr::{sign_with_steps, verify as schnorr_verify_inner, SchnorrSignResult, SchnorrVerifyResult};
-use crate::mpc::{reconstruct as mpc_reconstruct, split as mpc_split, MpcShareInfo, MpcSplitDemoResult, Share};
+use crate::mpc::{MpcShareInfo, MpcSplitDemoResult, Share, reconstruct as mpc_reconstruct, split as mpc_split};
+use crate::rsa::{RsaKeyPairResult, RsaStep, decrypt, encrypt, generate_keypair, is_prime, number_to_text};
+use crate::schnorr::{SchnorrSignResult, SchnorrVerifyResult, sign_with_steps, verify as schnorr_verify_inner};
+use crate::sha256::{INITIAL_HASH, Sha256DemoResult, Sha256Step, compress_block, preprocess_message, words_to_hex};
 
 fn to_json<T: Serialize>(value: &T) -> String {
     serde_json::to_string(value).unwrap_or_else(|_| "{}".to_string())
@@ -168,7 +168,11 @@ pub fn rsa_demo_text(text: &str, p: &str, q: &str) -> String {
         Err(e) => return to_json(&rsa_error(e, text.to_string(), "0".to_string())),
     };
     if text.is_empty() {
-        return to_json(&rsa_error("text is empty".to_string(), text.to_string(), "0".to_string()));
+        return to_json(&rsa_error(
+            "text is empty".to_string(),
+            text.to_string(),
+            "0".to_string(),
+        ));
     }
     to_json(&run_rsa_demo_internal(Some(text.to_string()), BigUint::default(), p, q))
 }
@@ -317,8 +321,15 @@ fn run_rsa_demo_internal(
             step_number: 7,
             title: "Verification".to_string(),
             description: "Each block decrypts back to its original bytes".to_string(),
-            formula: format!("decrypt(encrypt(m\u{1d62})) == m\u{1d62} for all {} block(s)", blocks.len()),
-            result: if all_ok { "\u{2713} Success!".to_string() } else { "\u{2717} Failed!".to_string() },
+            formula: format!(
+                "decrypt(encrypt(m\u{1d62})) == m\u{1d62} for all {} block(s)",
+                blocks.len()
+            ),
+            result: if all_ok {
+                "\u{2713} Success!".to_string()
+            } else {
+                "\u{2717} Failed!".to_string()
+            },
         });
 
         return RsaDemoResultWithBlocks {
@@ -346,7 +357,11 @@ fn run_rsa_demo_internal(
     if message_number >= n {
         return RsaDemoResultWithBlocks {
             success: false,
-            error: Some(format!("Message integer ({}) \u{2265} n ({}). RSA requires m < n \u{2014} use larger primes or a shorter message.", fmt_bigint(&message_number), fmt_bigint(&n))),
+            error: Some(format!(
+                "Message integer ({}) \u{2265} n ({}). RSA requires m < n \u{2014} use larger primes or a shorter message.",
+                fmt_bigint(&message_number),
+                fmt_bigint(&n)
+            )),
             original_message: orig,
             message_number: fmt_bigint(&message_number),
             key_pair: Some(RsaKeyPairResult {
@@ -491,7 +506,7 @@ fn run_sha256_demo_internal(message_text: Option<String>, message_bytes: &[u8]) 
     let mut hash = INITIAL_HASH;
 
     for (i, block) in processed.blocks.iter().enumerate() {
-        hash = compress_block(hash, block, false);
+        hash = compress_block(hash, block);
 
         steps.push(Sha256Step {
             step_number: (4 + i) as u32,
@@ -679,11 +694,15 @@ fn count_curve_points(a: &BigUint, b: &BigUint, p: &BigUint) -> BigUint {
     let b64 = b.to_u64().unwrap_or(0);
 
     let mod_pow = |mut base: u64, mut exp: u64, modulus: u64| -> u64 {
-        if modulus == 1 { return 0; }
+        if modulus == 1 {
+            return 0;
+        }
         let mut result = 1u64;
         base %= modulus;
         while exp > 0 {
-            if exp & 1 == 1 { result = result.wrapping_mul(base) % modulus; }
+            if exp & 1 == 1 {
+                result = result.wrapping_mul(base) % modulus;
+            }
             exp >>= 1;
             base = base.wrapping_mul(base) % modulus;
         }
@@ -706,8 +725,7 @@ fn count_curve_points(a: &BigUint, b: &BigUint, p: &BigUint) -> BigUint {
 
 fn parse_small_uint(s: &str) -> Result<BigUint, String> {
     let s = s.trim();
-    BigUint::parse_bytes(s.as_bytes(), 10)
-        .ok_or_else(|| format!("'{}' is not a valid non-negative integer", s))
+    BigUint::parse_bytes(s.as_bytes(), 10).ok_or_else(|| format!("'{}' is not a valid non-negative integer", s))
 }
 
 #[wasm_bindgen]
@@ -736,7 +754,9 @@ pub fn ecc_demo_weierstrass(k: &str, a: &str, b: &str, p: &str, gx: &str, gy: &s
         Ok(v) => v,
         Err(e) => return to_json(&ecc_error(e)),
     };
-    to_json(&run_ecc_weierstrass_internal(k_val, a_val, b_val, p_val, gx_val, gy_val))
+    to_json(&run_ecc_weierstrass_internal(
+        k_val, a_val, b_val, p_val, gx_val, gy_val,
+    ))
 }
 
 fn run_ecc_weierstrass_internal(
@@ -747,16 +767,19 @@ fn run_ecc_weierstrass_internal(
     gx: BigUint,
     gy: BigUint,
 ) -> EccDemoResult {
-    use num_traits::{ToPrimitive, Zero};
-    use crate::rsa::is_prime;
-    use crate::ecc::validation::point_is_on_curve;
     use crate::ecc::types::{AffinePoint, CurveParams};
+    use crate::ecc::validation::point_is_on_curve;
+    use crate::rsa::is_prime;
+    use num_traits::{ToPrimitive, Zero};
 
     if !is_prime(&p) {
         return ecc_error(format!("p = {} is not prime", p));
     }
     if p.to_u64().map(|v| v > 65521).unwrap_or(true) {
-        return ecc_error("p must be \u{2264} 65521 for the Weierstrass demo (auto group-order computation is O(p\u{00b7}log p))".to_string());
+        return ecc_error(
+            "p must be \u{2264} 65521 for the Weierstrass demo (auto group-order computation is O(p\u{00b7}log p))"
+                .to_string(),
+        );
     }
 
     // Non-singularity: 4a³ + 27b² ≢ 0 (mod p)
@@ -768,16 +791,36 @@ fn run_ecc_weierstrass_internal(
     }
 
     let n = count_curve_points(&a, &b, &p);
-    let curve_name = format!("E(\u{1d53d}\u{209a}): y\u{00b2}\u{2261}x\u{00b3}+{}x+{} (mod {})", a, b, p);
-    let g = AffinePoint { x: gx.clone(), y: gy.clone() };
-    let params = CurveParams { p: p.clone(), a: a.clone(), b: b.clone(), g, n: n.clone(), name: curve_name.clone() };
+    let curve_name = format!(
+        "E(\u{1d53d}\u{209a}): y\u{00b2}\u{2261}x\u{00b3}+{}x+{} (mod {})",
+        a, b, p
+    );
+    let g = AffinePoint {
+        x: gx.clone(),
+        y: gy.clone(),
+    };
+    let params = CurveParams {
+        p: p.clone(),
+        a: a.clone(),
+        b: b.clone(),
+        g,
+        n: n.clone(),
+        name: curve_name.clone(),
+    };
 
     if !point_is_on_curve(&params.g, &params) {
-        return ecc_error(format!("G = ({}, {}) does not lie on the curve y\u{00b2}\u{2261}x\u{00b3}+{}x+{} (mod {})", gx, gy, a, b, p));
+        return ecc_error(format!(
+            "G = ({}, {}) does not lie on the curve y\u{00b2}\u{2261}x\u{00b3}+{}x+{} (mod {})",
+            gx, gy, a, b, p
+        ));
     }
 
     if k.is_zero() || k >= n {
-        return ecc_error(format!("k = {} must be in [1, n\u{2212}1] = [1, {}]", k, &n - BigUint::one()));
+        return ecc_error(format!(
+            "k = {} must be in [1, n\u{2212}1] = [1, {}]",
+            k,
+            &n - BigUint::one()
+        ));
     }
 
     let keypair = match crate::ecc::key_generation::keypair_from_bigint(k.clone(), &params) {
@@ -802,14 +845,21 @@ fn run_ecc_weierstrass_internal(
 
     for step in &scalar_steps {
         let op_desc = if step.bit == 1 {
-            "k\u{1d62}=1: R \u{2190} R + T (point addition in E(\u{1d53d}\u{209a})), then T \u{2190} 2T (point doubling)"
+            format!(
+                "k\u{1d62}=1: R \u{2190} R + T (point addition in E(\u{1d53d}\u{209a})), then T \u{2190} 2T (point doubling){}",
+                if let Some(ref formula) = step.formula {
+                    format!("\n\n{}", formula)
+                } else {
+                    String::new()
+                }
+            )
         } else {
-            "k\u{1d62}=0: R unchanged, T \u{2190} 2T (point doubling only)"
+            "k\u{1d62}=0: R unchanged, T \u{2190} 2T (point doubling only)".to_string()
         };
         steps.push(EccStep {
             step_number: step.step + 1,
             title: format!("Double-and-Add: bit {}", step.step),
-            description: op_desc.to_string(),
+            description: op_desc,
             formula: format!("T = {}", step.addend_before),
             result: format!("R = {}", step.result_after),
         });
@@ -856,13 +906,7 @@ pub fn blockchain_create_genesis(hash_algo: &str, difficulty: u32, timestamp: f6
 }
 
 #[wasm_bindgen]
-pub fn blockchain_mine_block(
-    chain_json: &str,
-    data: &str,
-    hash_algo: &str,
-    difficulty: u32,
-    timestamp: f64,
-) -> String {
+pub fn blockchain_mine_block(chain_json: &str, data: &str, hash_algo: &str, difficulty: u32, timestamp: f64) -> String {
     let chain: Chain = match serde_json::from_str(chain_json) {
         Ok(c) => c,
         Err(e) => {
@@ -873,7 +917,7 @@ pub fn blockchain_mine_block(
                 chain: None,
                 steps: vec![],
                 attempts: 0,
-            })
+            });
         }
     };
     let result = mine_next_block(chain, data, hash_algo, difficulty, timestamp as u64);
@@ -889,7 +933,7 @@ pub fn blockchain_validate(chain_json: &str) -> String {
                 "valid": false,
                 "error": e.to_string(),
                 "message": "Failed to parse chain JSON"
-            }))
+            }));
         }
     };
     to_json(&validate_chain(&chain))
@@ -899,13 +943,15 @@ pub fn blockchain_validate(chain_json: &str) -> String {
 pub fn blockchain_merkle_proof(chain_json: &str) -> String {
     let chain: Chain = match serde_json::from_str(chain_json) {
         Ok(c) => c,
-        Err(e) => return to_json(&crate::blockchain::merkle::MerkleResult {
-            success: false,
-            error: Some(e.to_string()),
-            root: None,
-            tree: None,
-            leaf_count: 0,
-        }),
+        Err(e) => {
+            return to_json(&crate::blockchain::merkle::MerkleResult {
+                success: false,
+                error: Some(e.to_string()),
+                root: None,
+                tree: None,
+                leaf_count: 0,
+            });
+        }
     };
     let hashes: Vec<String> = chain.blocks.iter().map(|b| b.hash.clone()).collect();
     to_json(&merkle_root(hashes))
@@ -920,7 +966,7 @@ pub fn blockchain_tamper(chain_json: &str, block_index: u32, new_data: &str) -> 
                 success: false,
                 error: Some(e.to_string()),
                 chain: None,
-            })
+            });
         }
     };
     to_json(&tamper_block(chain, block_index as usize, new_data))
@@ -937,11 +983,17 @@ pub fn ecdsa_sign(private_key_hex: &str, message: &str) -> String {
     let clean = private_key_hex.trim_start_matches("0x").trim_start_matches("0X");
     let private_key = match BigUint::parse_bytes(clean.as_bytes(), 16) {
         Some(k) => k,
-        None => return to_json(&EcdsaSignResult {
-            success: false,
-            error: Some("Invalid hex private key".to_string()),
-            r: None, s: None, public_key_x: None, public_key_y: None, message_hash: None,
-        }),
+        None => {
+            return to_json(&EcdsaSignResult {
+                success: false,
+                error: Some("Invalid hex private key".to_string()),
+                r: None,
+                s: None,
+                public_key_x: None,
+                public_key_y: None,
+                message_hash: None,
+            });
+        }
     };
 
     let params = secp_params();
@@ -949,7 +1001,11 @@ pub fn ecdsa_sign(private_key_hex: &str, message: &str) -> String {
         return to_json(&EcdsaSignResult {
             success: false,
             error: Some("Private key must be in [1, n-1]".to_string()),
-            r: None, s: None, public_key_x: None, public_key_y: None, message_hash: None,
+            r: None,
+            s: None,
+            public_key_x: None,
+            public_key_y: None,
+            message_hash: None,
         });
     }
 
@@ -957,16 +1013,28 @@ pub fn ecdsa_sign(private_key_hex: &str, message: &str) -> String {
 
     let kp = match keypair_from_bigint(private_key.clone(), &params) {
         Ok(k) => k,
-        Err(e) => return to_json(&EcdsaSignResult {
-            success: false, error: Some(e),
-            r: None, s: None, public_key_x: None, public_key_y: None, message_hash: None,
-        }),
+        Err(e) => {
+            return to_json(&EcdsaSignResult {
+                success: false,
+                error: Some(e),
+                r: None,
+                s: None,
+                public_key_x: None,
+                public_key_y: None,
+                message_hash: None,
+            });
+        }
     };
 
     match ecdsa_sign_inner(&msg_hash, &private_key, &params) {
         None => to_json(&EcdsaSignResult {
-            success: false, error: Some("Signing failed".to_string()),
-            r: None, s: None, public_key_x: None, public_key_y: None, message_hash: None,
+            success: false,
+            error: Some("Signing failed".to_string()),
+            r: None,
+            s: None,
+            public_key_x: None,
+            public_key_y: None,
+            message_hash: None,
         }),
         Some(sig) => {
             let (px, py) = match &kp.public_key {
@@ -977,7 +1045,8 @@ pub fn ecdsa_sign(private_key_hex: &str, message: &str) -> String {
                 _ => ("".to_string(), "".to_string()),
             };
             to_json(&EcdsaSignResult {
-                success: true, error: None,
+                success: true,
+                error: None,
                 r: Some(format!("{:0>64}", hex::encode(sig.r.to_bytes_be()))),
                 s: Some(format!("{:0>64}", hex::encode(sig.s.to_bytes_be()))),
                 public_key_x: Some(px),
@@ -1001,11 +1070,13 @@ pub fn ecdsa_verify(pubkey_x_hex: &str, pubkey_y_hex: &str, r_hex: &str, s_hex: 
 
     let (px, py, r, s) = match (parse(pubkey_x_hex), parse(pubkey_y_hex), parse(r_hex), parse(s_hex)) {
         (Some(a), Some(b), Some(c), Some(d)) => (a, b, c, d),
-        _ => return to_json(&EcdsaVerifyResult {
-            valid: false,
-            error: Some("Invalid hex input".to_string()),
-            message: "Failed to parse inputs".to_string(),
-        }),
+        _ => {
+            return to_json(&EcdsaVerifyResult {
+                valid: false,
+                error: Some("Invalid hex input".to_string()),
+                message: "Failed to parse inputs".to_string(),
+            });
+        }
     };
 
     let params = secp_params();
@@ -1042,27 +1113,31 @@ pub fn aes128_demo(plaintext_hex: &str, key_hex: &str) -> String {
 
     let plaintext = match parse_hex(plaintext_hex) {
         Ok(b) => b,
-        Err(e) => return to_json(&Aes128DemoResult {
-            success: false,
-            error: Some(format!("Invalid plaintext: {}", e)),
-            plaintext_hex: plaintext_hex.to_string(),
-            key_hex: key_hex.to_string(),
-            ciphertext_hex: String::new(),
-            decrypted_hex: String::new(),
-            steps: Vec::new(),
-        }),
+        Err(e) => {
+            return to_json(&Aes128DemoResult {
+                success: false,
+                error: Some(format!("Invalid plaintext: {}", e)),
+                plaintext_hex: plaintext_hex.to_string(),
+                key_hex: key_hex.to_string(),
+                ciphertext_hex: String::new(),
+                decrypted_hex: String::new(),
+                steps: Vec::new(),
+            });
+        }
     };
     let key = match parse_hex(key_hex) {
         Ok(b) => b,
-        Err(e) => return to_json(&Aes128DemoResult {
-            success: false,
-            error: Some(format!("Invalid key: {}", e)),
-            plaintext_hex: plaintext_hex.to_string(),
-            key_hex: key_hex.to_string(),
-            ciphertext_hex: String::new(),
-            decrypted_hex: String::new(),
-            steps: Vec::new(),
-        }),
+        Err(e) => {
+            return to_json(&Aes128DemoResult {
+                success: false,
+                error: Some(format!("Invalid key: {}", e)),
+                plaintext_hex: plaintext_hex.to_string(),
+                key_hex: key_hex.to_string(),
+                ciphertext_hex: String::new(),
+                decrypted_hex: String::new(),
+                steps: Vec::new(),
+            });
+        }
     };
 
     to_json(&run_aes128_demo(&plaintext, &key))
@@ -1080,11 +1155,17 @@ pub fn schnorr_sign(private_key_hex: &str, message: &str) -> String {
     let clean = private_key_hex.trim_start_matches("0x").trim_start_matches("0X");
     let privkey = match BigUint::parse_bytes(clean.as_bytes(), 16) {
         Some(k) => k,
-        None => return to_json(&SchnorrSignResult {
-            success: false,
-            error: Some("Invalid hex private key".to_string()),
-            r: None, s: None, public_key_x: None, message_hash: None, steps: vec![],
-        }),
+        None => {
+            return to_json(&SchnorrSignResult {
+                success: false,
+                error: Some("Invalid hex private key".to_string()),
+                r: None,
+                s: None,
+                public_key_x: None,
+                message_hash: None,
+                steps: vec![],
+            });
+        }
     };
 
     let params = secp_params();
@@ -1092,7 +1173,11 @@ pub fn schnorr_sign(private_key_hex: &str, message: &str) -> String {
         return to_json(&SchnorrSignResult {
             success: false,
             error: Some("Private key must be in [1, n-1]".to_string()),
-            r: None, s: None, public_key_x: None, message_hash: None, steps: vec![],
+            r: None,
+            s: None,
+            public_key_x: None,
+            message_hash: None,
+            steps: vec![],
         });
     }
 
@@ -1110,18 +1195,28 @@ pub fn schnorr_sign(private_key_hex: &str, message: &str) -> String {
         None => to_json(&SchnorrSignResult {
             success: false,
             error: Some("Signing failed".to_string()),
-            r: None, s: None, public_key_x: None, message_hash: None, steps: vec![],
+            r: None,
+            s: None,
+            public_key_x: None,
+            message_hash: None,
+            steps: vec![],
         }),
         Some((sig, steps)) => {
             let pubkey_x = match crate::ecc::math_utils::scalar_mul(&privkey, &params.g, &params) {
                 crate::ecc::types::CurvePoint::Finite(p) => {
                     format!("{:0>64}", hex::encode(p.x.to_bytes_be()))
-                },
-                crate::ecc::types::CurvePoint::Infinity => return to_json(&SchnorrSignResult {
-                    success: false,
-                    error: Some("Key generation failed".to_string()),
-                    r: None, s: None, public_key_x: None, message_hash: None, steps: vec![],
-                }),
+                }
+                crate::ecc::types::CurvePoint::Infinity => {
+                    return to_json(&SchnorrSignResult {
+                        success: false,
+                        error: Some("Key generation failed".to_string()),
+                        r: None,
+                        s: None,
+                        public_key_x: None,
+                        message_hash: None,
+                        steps: vec![],
+                    });
+                }
             };
             to_json(&SchnorrSignResult {
                 success: true,
@@ -1151,17 +1246,15 @@ pub fn schnorr_verify(pubkey_x_hex: &str, r_hex: &str, s_hex: &str, message: &st
         Some(arr)
     };
 
-    let (px_bytes, r_bytes, s_bytes) = match (
-        parse_hex32(pubkey_x_hex),
-        parse_hex32(r_hex),
-        parse_hex32(s_hex),
-    ) {
+    let (px_bytes, r_bytes, s_bytes) = match (parse_hex32(pubkey_x_hex), parse_hex32(r_hex), parse_hex32(s_hex)) {
         (Some(a), Some(b), Some(c)) => (a, b, c),
-        _ => return to_json(&SchnorrVerifyResult {
-            valid: false,
-            error: Some("Invalid hex input".to_string()),
-            message: "Failed to parse inputs".to_string(),
-        }),
+        _ => {
+            return to_json(&SchnorrVerifyResult {
+                valid: false,
+                error: Some("Invalid hex input".to_string()),
+                message: "Failed to parse inputs".to_string(),
+            });
+        }
     };
 
     let msg_hash: [u8; 32] = Sha256::digest(message.as_bytes()).into();
@@ -1184,9 +1277,8 @@ pub fn schnorr_verify(pubkey_x_hex: &str, r_hex: &str, s_hex: &str, message: &st
 // ============================================================================
 
 use crate::bls::{
-    aggregate_signatures as bls_aggregate, sign as bls_sign_inner,
-    verify as bls_verify_inner, verify_aggregate as bls_verify_aggregate_inner,
-    BlsAggregateDemoResult, BlsSignResult, BlsSignerInfo, BlsVerifyResult,
+    BlsAggregateDemoResult, BlsSignResult, BlsSignerInfo, BlsVerifyResult, aggregate_signatures as bls_aggregate,
+    sign as bls_sign_inner, verify as bls_verify_inner, verify_aggregate as bls_verify_aggregate_inner,
 };
 
 fn parse_hex_privkey_bls(s: &str) -> Option<[u8; 32]> {
@@ -1204,18 +1296,24 @@ pub fn bls_sign(private_key_hex: &str, message: &str) -> String {
     use sha2::{Digest, Sha256};
     let privkey = match parse_hex_privkey_bls(private_key_hex) {
         Some(k) => k,
-        None => return to_json(&BlsSignResult {
-            success: false,
-            error: Some("Invalid hex private key".to_string()),
-            pubkey: None, signature: None, message_hash: None,
-        }),
+        None => {
+            return to_json(&BlsSignResult {
+                success: false,
+                error: Some("Invalid hex private key".to_string()),
+                pubkey: None,
+                signature: None,
+                message_hash: None,
+            });
+        }
     };
     let msg_hash: Vec<u8> = Sha256::digest(message.as_bytes()).to_vec();
     match bls_sign_inner(&privkey, &msg_hash) {
         None => to_json(&BlsSignResult {
             success: false,
             error: Some("Signing failed — private key must be non-zero".to_string()),
-            pubkey: None, signature: None, message_hash: None,
+            pubkey: None,
+            signature: None,
+            message_hash: None,
         }),
         Some((pk, sig)) => to_json(&BlsSignResult {
             success: true,
@@ -1242,17 +1340,23 @@ pub fn bls_verify(pubkey_hex: &str, sig_hex: &str, message: &str) -> String {
 
     let pk = match parse48(pubkey_hex) {
         Some(b) => b,
-        None => return to_json(&BlsVerifyResult {
-            valid: false, error: Some("Public key must be 48 bytes (96 hex chars)".to_string()),
-            message: "Invalid input".to_string(),
-        }),
+        None => {
+            return to_json(&BlsVerifyResult {
+                valid: false,
+                error: Some("Public key must be 48 bytes (96 hex chars)".to_string()),
+                message: "Invalid input".to_string(),
+            });
+        }
     };
     let sig = match parse96(sig_hex) {
         Some(b) => b,
-        None => return to_json(&BlsVerifyResult {
-            valid: false, error: Some("Signature must be 96 bytes (192 hex chars)".to_string()),
-            message: "Invalid input".to_string(),
-        }),
+        None => {
+            return to_json(&BlsVerifyResult {
+                valid: false,
+                error: Some("Signature must be 96 bytes (192 hex chars)".to_string()),
+                message: "Invalid input".to_string(),
+            });
+        }
     };
 
     let msg_hash: Vec<u8> = Sha256::digest(message.as_bytes()).to_vec();
@@ -1276,17 +1380,25 @@ pub fn bls_aggregate_demo(seed_key_hex: &str, message: &str) -> String {
 
     let seed = match parse_hex_privkey_bls(seed_key_hex) {
         Some(k) => k,
-        None => return to_json(&BlsAggregateDemoResult {
-            success: false,
-            error: Some("Invalid hex private key".to_string()),
-            signers: None, aggregate_sig: None, aggregate_valid: None, message_hash: None,
-        }),
+        None => {
+            return to_json(&BlsAggregateDemoResult {
+                success: false,
+                error: Some("Invalid hex private key".to_string()),
+                signers: None,
+                aggregate_sig: None,
+                aggregate_valid: None,
+                message_hash: None,
+            });
+        }
     };
     if seed == [0u8; 32] {
         return to_json(&BlsAggregateDemoResult {
             success: false,
             error: Some("Private key must be non-zero".to_string()),
-            signers: None, aggregate_sig: None, aggregate_valid: None, message_hash: None,
+            signers: None,
+            aggregate_sig: None,
+            aggregate_valid: None,
+            message_hash: None,
         });
     }
 
@@ -1308,11 +1420,16 @@ pub fn bls_aggregate_demo(seed_key_hex: &str, message: &str) -> String {
 
     for (i, key) in keys.iter().enumerate() {
         match bls_sign_inner(key, &msg_hash) {
-            None => return to_json(&BlsAggregateDemoResult {
-                success: false,
-                error: Some(format!("Signing failed for signer {}", i + 1)),
-                signers: None, aggregate_sig: None, aggregate_valid: None, message_hash: None,
-            }),
+            None => {
+                return to_json(&BlsAggregateDemoResult {
+                    success: false,
+                    error: Some(format!("Signing failed for signer {}", i + 1)),
+                    signers: None,
+                    aggregate_sig: None,
+                    aggregate_valid: None,
+                    message_hash: None,
+                });
+            }
             Some((pk, sig)) => {
                 signer_info.push(BlsSignerInfo {
                     index: (i + 1) as u8,
@@ -1327,11 +1444,16 @@ pub fn bls_aggregate_demo(seed_key_hex: &str, message: &str) -> String {
 
     let agg_sig = match bls_aggregate(&sigs) {
         Some(s) => s,
-        None => return to_json(&BlsAggregateDemoResult {
-            success: false,
-            error: Some("Aggregation failed".to_string()),
-            signers: None, aggregate_sig: None, aggregate_valid: None, message_hash: None,
-        }),
+        None => {
+            return to_json(&BlsAggregateDemoResult {
+                success: false,
+                error: Some("Aggregation failed".to_string()),
+                signers: None,
+                aggregate_sig: None,
+                aggregate_valid: None,
+                message_hash: None,
+            });
+        }
     };
 
     let valid = bls_verify_aggregate_inner(&pks, &msg_hash, &agg_sig);
@@ -1360,19 +1482,27 @@ pub fn mpc_shamir_demo(private_key_hex: &str, message: &str) -> String {
     use crate::ecc::ecdsa::{sign as ecdsa_sign_inner, verify as ecdsa_verify_inner};
     use crate::ecc::key_generation::keypair_from_bigint;
     use crate::ecc::types::CurvePoint;
-    use sha2::{Digest, Sha256};
     use num_traits::Zero;
+    use sha2::{Digest, Sha256};
 
     let clean = private_key_hex.trim_start_matches("0x").trim_start_matches("0X");
     let privkey = match BigUint::parse_bytes(clean.as_bytes(), 16) {
         Some(k) => k,
-        None => return to_json(&MpcSplitDemoResult {
-            success: false,
-            error: Some("Invalid hex private key".to_string()),
-            shares: None, reconstructed_key_hex: None, reconstruction_valid: None,
-            public_key_x: None, public_key_y: None,
-            message_hash: None, ecdsa_r: None, ecdsa_s: None, signature_valid: None,
-        }),
+        None => {
+            return to_json(&MpcSplitDemoResult {
+                success: false,
+                error: Some("Invalid hex private key".to_string()),
+                shares: None,
+                reconstructed_key_hex: None,
+                reconstruction_valid: None,
+                public_key_x: None,
+                public_key_y: None,
+                message_hash: None,
+                ecdsa_r: None,
+                ecdsa_s: None,
+                signature_valid: None,
+            });
+        }
     };
 
     let params = secp_params();
@@ -1381,43 +1511,74 @@ pub fn mpc_shamir_demo(private_key_hex: &str, message: &str) -> String {
         return to_json(&MpcSplitDemoResult {
             success: false,
             error: Some("Private key must be in [1, n-1]".to_string()),
-            shares: None, reconstructed_key_hex: None, reconstruction_valid: None,
-            public_key_x: None, public_key_y: None,
-            message_hash: None, ecdsa_r: None, ecdsa_s: None, signature_valid: None,
+            shares: None,
+            reconstructed_key_hex: None,
+            reconstruction_valid: None,
+            public_key_x: None,
+            public_key_y: None,
+            message_hash: None,
+            ecdsa_r: None,
+            ecdsa_s: None,
+            signature_valid: None,
         });
     }
 
     // Split into 3 shares, threshold 2
     let shares = match mpc_split(&privkey, 2, 3, n) {
         Some(s) => s,
-        None => return to_json(&MpcSplitDemoResult {
-            success: false,
-            error: Some("Splitting failed".to_string()),
-            shares: None, reconstructed_key_hex: None, reconstruction_valid: None,
-            public_key_x: None, public_key_y: None,
-            message_hash: None, ecdsa_r: None, ecdsa_s: None, signature_valid: None,
-        }),
+        None => {
+            return to_json(&MpcSplitDemoResult {
+                success: false,
+                error: Some("Splitting failed".to_string()),
+                shares: None,
+                reconstructed_key_hex: None,
+                reconstruction_valid: None,
+                public_key_x: None,
+                public_key_y: None,
+                message_hash: None,
+                ecdsa_r: None,
+                ecdsa_s: None,
+                signature_valid: None,
+            });
+        }
     };
 
-    let share_info: Vec<MpcShareInfo> = shares.iter().map(|s| MpcShareInfo {
-        index: s.x.to_u32_digits().first().copied().unwrap_or(0) as u8,
-        value: fmt_bigint_hex64(&s.y),
-    }).collect();
+    let share_info: Vec<MpcShareInfo> = shares
+        .iter()
+        .map(|s| MpcShareInfo {
+            index: s.x.to_u32_digits().first().copied().unwrap_or(0) as u8,
+            value: fmt_bigint_hex64(&s.y),
+        })
+        .collect();
 
     // Reconstruct from shares 1 and 3 (demonstrate any-two suffices)
     let subset = vec![
-        Share { x: shares[0].x.clone(), y: shares[0].y.clone() },
-        Share { x: shares[2].x.clone(), y: shares[2].y.clone() },
+        Share {
+            x: shares[0].x.clone(),
+            y: shares[0].y.clone(),
+        },
+        Share {
+            x: shares[2].x.clone(),
+            y: shares[2].y.clone(),
+        },
     ];
     let recovered = match mpc_reconstruct(&subset, n) {
         Some(k) => k,
-        None => return to_json(&MpcSplitDemoResult {
-            success: false,
-            error: Some("Reconstruction failed".to_string()),
-            shares: Some(share_info), reconstructed_key_hex: None, reconstruction_valid: None,
-            public_key_x: None, public_key_y: None,
-            message_hash: None, ecdsa_r: None, ecdsa_s: None, signature_valid: None,
-        }),
+        None => {
+            return to_json(&MpcSplitDemoResult {
+                success: false,
+                error: Some("Reconstruction failed".to_string()),
+                shares: Some(share_info),
+                reconstructed_key_hex: None,
+                reconstruction_valid: None,
+                public_key_x: None,
+                public_key_y: None,
+                message_hash: None,
+                ecdsa_r: None,
+                ecdsa_s: None,
+                signature_valid: None,
+            });
+        }
     };
 
     let s = &privkey % n;
@@ -1427,44 +1588,61 @@ pub fn mpc_shamir_demo(private_key_hex: &str, message: &str) -> String {
     // Derive public key from recovered secret
     let kp = match keypair_from_bigint(recovered.clone(), &params) {
         Ok(k) => k,
-        Err(e) => return to_json(&MpcSplitDemoResult {
-            success: false,
-            error: Some(e),
-            shares: Some(share_info), reconstructed_key_hex: Some(recovered_hex),
-            reconstruction_valid: Some(reconstruction_valid),
-            public_key_x: None, public_key_y: None,
-            message_hash: None, ecdsa_r: None, ecdsa_s: None, signature_valid: None,
-        }),
+        Err(e) => {
+            return to_json(&MpcSplitDemoResult {
+                success: false,
+                error: Some(e),
+                shares: Some(share_info),
+                reconstructed_key_hex: Some(recovered_hex),
+                reconstruction_valid: Some(reconstruction_valid),
+                public_key_x: None,
+                public_key_y: None,
+                message_hash: None,
+                ecdsa_r: None,
+                ecdsa_s: None,
+                signature_valid: None,
+            });
+        }
     };
 
     let (px, py) = match &kp.public_key {
-        CurvePoint::Finite(p) => (
-            fmt_bigint_hex64(&p.x),
-            fmt_bigint_hex64(&p.y),
-        ),
-        _ => return to_json(&MpcSplitDemoResult {
-            success: false,
-            error: Some("Public key derivation failed".to_string()),
-            shares: Some(share_info), reconstructed_key_hex: Some(recovered_hex),
-            reconstruction_valid: Some(reconstruction_valid),
-            public_key_x: None, public_key_y: None,
-            message_hash: None, ecdsa_r: None, ecdsa_s: None, signature_valid: None,
-        }),
+        CurvePoint::Finite(p) => (fmt_bigint_hex64(&p.x), fmt_bigint_hex64(&p.y)),
+        _ => {
+            return to_json(&MpcSplitDemoResult {
+                success: false,
+                error: Some("Public key derivation failed".to_string()),
+                shares: Some(share_info),
+                reconstructed_key_hex: Some(recovered_hex),
+                reconstruction_valid: Some(reconstruction_valid),
+                public_key_x: None,
+                public_key_y: None,
+                message_hash: None,
+                ecdsa_r: None,
+                ecdsa_s: None,
+                signature_valid: None,
+            });
+        }
     };
 
     // Sign the message with the reconstructed key
     let msg_hash: [u8; 32] = Sha256::digest(message.as_bytes()).into();
     let sig = match ecdsa_sign_inner(&msg_hash, &recovered, &params) {
         Some(s) => s,
-        None => return to_json(&MpcSplitDemoResult {
-            success: false,
-            error: Some("Signing failed".to_string()),
-            shares: Some(share_info), reconstructed_key_hex: Some(recovered_hex),
-            reconstruction_valid: Some(reconstruction_valid),
-            public_key_x: Some(px), public_key_y: Some(py),
-            message_hash: Some(hex::encode(msg_hash)),
-            ecdsa_r: None, ecdsa_s: None, signature_valid: None,
-        }),
+        None => {
+            return to_json(&MpcSplitDemoResult {
+                success: false,
+                error: Some("Signing failed".to_string()),
+                shares: Some(share_info),
+                reconstructed_key_hex: Some(recovered_hex),
+                reconstruction_valid: Some(reconstruction_valid),
+                public_key_x: Some(px),
+                public_key_y: Some(py),
+                message_hash: Some(hex::encode(msg_hash)),
+                ecdsa_r: None,
+                ecdsa_s: None,
+                signature_valid: None,
+            });
+        }
     };
 
     let sig_valid = ecdsa_verify_inner(&msg_hash, &sig, &kp.public_key, &params);

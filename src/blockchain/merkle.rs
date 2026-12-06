@@ -1,5 +1,5 @@
+use crate::sha256::{INITIAL_HASH, compress_block, preprocess_message, words_to_hex};
 use serde::Serialize;
-use crate::sha256::{preprocess_message, compress_block, words_to_hex, INITIAL_HASH};
 
 #[derive(Serialize)]
 pub struct MerkleResult {
@@ -13,13 +13,19 @@ pub struct MerkleResult {
 fn sha256_hex(data: &str) -> String {
     let bytes = data.as_bytes();
     let processed = preprocess_message(bytes);
-    let hash = processed.blocks.iter().fold(INITIAL_HASH, |h, block| compress_block(h, block, false));
+    let hash = processed.blocks.iter().fold(INITIAL_HASH, compress_block);
     words_to_hex(&hash)
 }
 
 pub fn merkle_root(hashes: Vec<String>) -> MerkleResult {
     if hashes.is_empty() {
-        return MerkleResult { success: false, error: Some("No blocks in chain".to_string()), root: None, tree: None, leaf_count: 0 };
+        return MerkleResult {
+            success: false,
+            error: Some("No blocks in chain".to_string()),
+            root: None,
+            tree: None,
+            leaf_count: 0,
+        };
     }
 
     let leaf_count = hashes.len();
@@ -42,5 +48,11 @@ pub fn merkle_root(hashes: Vec<String>) -> MerkleResult {
     }
 
     let root = tree.last().and_then(|l| l.first()).cloned();
-    MerkleResult { success: true, error: None, root, tree: Some(tree), leaf_count }
+    MerkleResult {
+        success: true,
+        error: None,
+        root,
+        tree: Some(tree),
+        leaf_count,
+    }
 }

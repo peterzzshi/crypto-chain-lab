@@ -174,50 +174,11 @@ pub fn preprocess_message(message: &[u8]) -> ProcessedMessage {
     }
 }
 
-pub fn print_preprocessing_steps(message: &[u8], processed: &ProcessedMessage) {
-    println!("\n=== Message Preprocessing ===");
-    println!("  Original message: {:?}", String::from_utf8_lossy(message));
-    println!("  Original bytes: {:02x?}", message);
-    println!(
-        "  Original length: {} bytes ({} bits)",
-        message.len(),
-        message.len() * 8
-    );
-
-    // Show padding calculation
-    let bit_length = message.len() * 8;
-    let after_one_bit = bit_length + 8; // +8 for the '1' bit (0x80 byte)
-    let target_length = (after_one_bit + 64).div_ceil(512) * 512;
-    let zero_padding_bits = target_length - 64 - after_one_bit; // -64 for length field
-
-    println!("  After adding '1' bit: {} bits", after_one_bit);
-    println!(
-        "  Zero padding needed: {} bits ({} bytes)",
-        zero_padding_bits,
-        zero_padding_bits / 8
-    );
-    println!("  Final length field: 64 bits (8 bytes)");
-    println!(
-        "  Total padded length: {} bits ({} bytes)",
-        target_length,
-        target_length / 8
-    );
-    println!("  Number of 512-bit blocks: {}", processed.blocks.len());
-
-    // Show first block in detail
-    if !processed.blocks.is_empty() {
-        println!("\n  First block (16 × 32-bit words):");
-        for (i, word) in processed.blocks[0].iter().enumerate() {
-            println!("    W[{:2}] = 0x{:08x}", i, word);
-        }
-    }
-}
-
 // ============================================================================
 // Compression
 // ============================================================================
 
-pub fn compress_block(hash: Hash, block: &Block, show_steps: bool) -> Hash {
+pub fn compress_block(hash: Hash, block: &Block) -> Hash {
     // Prepare message schedule
     let mut w = [0u32; 64];
 
@@ -232,25 +193,8 @@ pub fn compress_block(hash: Hash, block: &Block, show_steps: bool) -> Hash {
             .wrapping_add(w[t - 16]);
     }
 
-    if show_steps {
-        println!("\n  Message Schedule (W[0] to W[63]):");
-        for (i, word) in w.iter().enumerate() {
-            if i < 16 {
-                println!("    W[{:2}] = 0x{:08x} (from block)", i, word);
-            } else {
-                println!("    W[{:2}] = 0x{:08x} (computed)", i, word);
-            }
-        }
-    }
-
     // Initialize working variables
     let [mut a, mut b, mut c, mut d, mut e, mut f, mut g, mut h] = hash;
-
-    if show_steps {
-        println!("\n  Initial working variables:");
-        println!("    a = 0x{:08x}, b = 0x{:08x}, c = 0x{:08x}, d = 0x{:08x}", a, b, c, d);
-        println!("    e = 0x{:08x}, f = 0x{:08x}, g = 0x{:08x}, h = 0x{:08x}", e, f, g, h);
-    }
 
     // Main loop (64 rounds)
     for t in 0..64 {
@@ -270,28 +214,10 @@ pub fn compress_block(hash: Hash, block: &Block, show_steps: bool) -> Hash {
         c = b;
         b = a;
         a = t1.wrapping_add(t2);
-
-        if show_steps && (!(8..56).contains(&t) || t % 8 == 7) {
-            println!("\n  Round {}:", t + 1);
-            println!("    T1 = h + Σ₁(e) + Ch(e,f,g) + K[{}] + W[{}]", t, t);
-            println!(
-                "       = 0x{:08x} + Σ₁(0x{:08x}) + Ch(0x{:08x},0x{:08x},0x{:08x}) + 0x{:08x} + 0x{:08x}",
-                hash[7 - (t % 8)],
-                e,
-                e,
-                f,
-                g,
-                ROUND_CONSTANTS[t],
-                w[t]
-            );
-            println!("       = 0x{:08x}", t1);
-            println!("    T2 = Σ₀(a) + Maj(a,b,c) = 0x{:08x}", t2);
-            println!("    New values: a=0x{:08x}, e=0x{:08x}", a, e);
-        }
     }
 
     // Add compressed chunk to current hash value
-    let result = [
+    [
         hash[0].wrapping_add(a),
         hash[1].wrapping_add(b),
         hash[2].wrapping_add(c),
@@ -300,20 +226,5 @@ pub fn compress_block(hash: Hash, block: &Block, show_steps: bool) -> Hash {
         hash[5].wrapping_add(f),
         hash[6].wrapping_add(g),
         hash[7].wrapping_add(h),
-    ];
-
-    if show_steps {
-        println!("\n  Final addition:");
-        for i in 0..8 {
-            println!(
-                "    H[{}] = 0x{:08x} + 0x{:08x} = 0x{:08x}",
-                i,
-                hash[i],
-                [a, b, c, d, e, f, g, h][i],
-                result[i]
-            );
-        }
-    }
-
-    result
+    ]
 }

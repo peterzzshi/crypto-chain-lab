@@ -1,6 +1,5 @@
 use super::algorithm::{
-    compress_block, preprocess_message, validate_message, words_to_hex, Sha256DemoResult,
-    Sha256Step, INITIAL_HASH,
+    INITIAL_HASH, Sha256DemoResult, Sha256Step, compress_block, preprocess_message, validate_message, words_to_hex,
 };
 
 fn run_sha256_demo_internal(message_text: Option<&str>, message_bytes: &[u8]) -> Sha256DemoResult {
@@ -83,17 +82,27 @@ fn run_sha256_demo_internal(message_text: Option<&str>, message_bytes: &[u8]) ->
 
     for (i, block) in processed.blocks.iter().enumerate() {
         let prev_hash = hash;
-        hash = compress_block(hash, block, false);
+        hash = compress_block(hash, block);
 
         let hash_strings: Vec<String> = hash.iter().map(|w| format!("0x{:08x}", w)).collect();
 
         steps.push(Sha256Step {
             step_number: 4 + i as u32,
             title: format!("Block {} Compression", i + 1),
-            description: format!("Process 512-bit block through 64 rounds of SHA-256 compression function"),
+            description: "Process 512-bit block through 64 rounds of SHA-256 compression function".to_string(),
             data: vec![
-                format!("Input hash: {}", prev_hash.iter().map(|w| format!("{:08x}", w)).collect::<Vec<_>>().join("")),
-                format!("Output hash: {}", hash.iter().map(|w| format!("{:08x}", w)).collect::<Vec<_>>().join("")),
+                format!(
+                    "Input hash: {}",
+                    prev_hash
+                        .iter()
+                        .map(|w| format!("{:08x}", w))
+                        .collect::<Vec<_>>()
+                        .join("")
+                ),
+                format!(
+                    "Output hash: {}",
+                    hash.iter().map(|w| format!("{:08x}", w)).collect::<Vec<_>>().join("")
+                ),
                 format!("Words H₀-H₇: {}", hash_strings.join(" ")),
             ],
         });
@@ -134,56 +143,4 @@ pub fn run_sha256_demo_struct(message_bytes: Vec<u8>) -> Sha256DemoResult {
 
 pub fn run_sha256_demo_text_struct(text: &str) -> Sha256DemoResult {
     run_sha256_demo_internal(Some(text), text.as_bytes())
-}
-
-// ============================================================================
-// Terminal Display Helpers - Format structured data for printing
-// ============================================================================
-
-pub fn format_sha256_demo(result: &Sha256DemoResult) -> String {
-    let mut output = String::new();
-
-    output.push_str("🔐 SHA-256 Hash Algorithm Demo\n");
-    output.push_str(&format!("Message: \"{}\"\n", result.original_message));
-    output.push_str(&format!("Message bytes: {:02x?}\n", result.message_bytes));
-    output.push_str(&format!("Message length: {} bytes\n", result.message_bytes.len()));
-
-    if let Some(err) = &result.error {
-        output.push_str(&format!("\n❌ Error: {}\n", err));
-        return output;
-    }
-
-    output.push_str("\n=== Steps ===\n");
-    for step in &result.steps {
-        output.push_str(&format!("\n{}. {}\n", step.step_number, step.title));
-        output.push_str(&format!("   {}\n", step.description));
-        for line in &step.data {
-            output.push_str(&format!("   {}\n", line));
-        }
-    }
-
-    output.push_str(&format!("\n=== Final Hash ===\n"));
-    output.push_str(&format!("SHA-256: {}\n", result.hash));
-    output.push_str("\nHash breakdown:\n");
-    for (i, word) in result.hash_words.iter().enumerate() {
-        output.push_str(&format!("  H[{}] = {}\n", i, word));
-    }
-
-    output.push_str("\n✅ SHA-256 hash computation completed!\n");
-
-    output
-}
-
-// ============================================================================
-// Legacy Terminal API - Kept for backward compatibility with main.rs
-// ============================================================================
-
-pub fn run_sha256_demo(message_bytes: Vec<u8>) {
-    let result = run_sha256_demo_struct(message_bytes);
-    print!("{}", format_sha256_demo(&result));
-}
-
-pub fn run_sha256_demo_text(text: &str) {
-    let result = run_sha256_demo_text_struct(text);
-    print!("{}", format_sha256_demo(&result));
 }

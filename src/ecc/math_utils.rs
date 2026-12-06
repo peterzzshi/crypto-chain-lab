@@ -12,21 +12,19 @@ fn field_mul(a: &BigUint, b: &BigUint, p: &BigUint) -> BigUint {
     (a * b) % p
 }
 
-// Fermat's little theorem: a^(p-2) mod p — valid only when p is prime
-pub fn field_inv(a: &BigUint, p: &BigUint) -> Option<BigUint> {
-    if a.is_zero() {
-        return None;
-    }
-    let exp = p - BigUint::from(2u32);
-    Some(a.modpow(&exp, p))
+// Fermat's little theorem: a^(p-2) mod p — valid only when p is prime.
+// Panics on zero: callers rule out the cases (P + (-P), doubling y = 0) where it can occur.
+pub fn field_inv(a: &BigUint, p: &BigUint) -> BigUint {
+    assert!(!a.is_zero(), "field_inv: zero has no inverse");
+    a.modpow(&(p - BigUint::from(2u32)), p)
 }
 
-fn apply_double_formula(point: &AffinePoint, params: &CurveParams) -> Option<AffinePoint> {
+fn apply_double_formula(point: &AffinePoint, params: &CurveParams) -> (AffinePoint, BigUint) {
     let x_sq = field_mul(&point.x, &point.x, &params.p);
     let three_x_sq = (BigUint::from(3u32) * x_sq) % &params.p;
     let numerator = (&three_x_sq + &params.a) % &params.p;
     let two_y = (BigUint::from(2u32) * &point.y) % &params.p;
-    let lambda = field_mul(&numerator, &field_inv(&two_y, &params.p)?, &params.p);
+    let lambda = field_mul(&numerator, &field_inv(&two_y, &params.p), &params.p);
     let lambda_sq = field_mul(&lambda, &lambda, &params.p);
     let two_x = (BigUint::from(2u32) * &point.x) % &params.p;
     let x3 = mod_sub(&lambda_sq, &two_x, &params.p);
@@ -35,13 +33,13 @@ fn apply_double_formula(point: &AffinePoint, params: &CurveParams) -> Option<Aff
         &point.y,
         &params.p,
     );
-    Some(AffinePoint { x: x3, y: y3 })
+    (AffinePoint { x: x3, y: y3 }, lambda)
 }
 
-fn apply_add_formula(a: &AffinePoint, b: &AffinePoint, params: &CurveParams) -> Option<AffinePoint> {
+fn apply_add_formula(a: &AffinePoint, b: &AffinePoint, params: &CurveParams) -> (AffinePoint, BigUint) {
     let dy = mod_sub(&b.y, &a.y, &params.p);
     let dx = mod_sub(&b.x, &a.x, &params.p);
-    let lambda = field_mul(&dy, &field_inv(&dx, &params.p)?, &params.p);
+    let lambda = field_mul(&dy, &field_inv(&dx, &params.p), &params.p);
     let lambda_sq = field_mul(&lambda, &lambda, &params.p);
     let x3 = mod_sub(&mod_sub(&lambda_sq, &a.x, &params.p), &b.x, &params.p);
     let y3 = mod_sub(
@@ -49,16 +47,14 @@ fn apply_add_formula(a: &AffinePoint, b: &AffinePoint, params: &CurveParams) -> 
         &a.y,
         &params.p,
     );
-    Some(AffinePoint { x: x3, y: y3 })
+    (AffinePoint { x: x3, y: y3 }, lambda)
 }
 
 pub fn point_double(point: &AffinePoint, params: &CurveParams) -> CurvePoint {
     if point.y.is_zero() {
         return CurvePoint::Infinity;
     }
-    apply_double_formula(point, params)
-        .map(CurvePoint::Finite)
-        .unwrap_or(CurvePoint::Infinity)
+    CurvePoint::Finite(apply_double_formula(point, params).0)
 }
 
 pub fn point_add(p1: &CurvePoint, p2: &CurvePoint, params: &CurveParams) -> CurvePoint {
@@ -73,9 +69,7 @@ pub fn point_add(p1: &CurvePoint, p2: &CurvePoint, params: &CurveParams) -> Curv
                 CurvePoint::Infinity
             }
         }
-        (CurvePoint::Finite(a), CurvePoint::Finite(b)) => apply_add_formula(a, b, params)
-            .map(CurvePoint::Finite)
-            .unwrap_or(CurvePoint::Infinity),
+        (CurvePoint::Finite(a), CurvePoint::Finite(b)) => CurvePoint::Finite(apply_add_formula(a, b, params).0),
     }
 }
 
@@ -95,6 +89,52 @@ pub fn scalar_mul(k: &BigUint, point: &AffinePoint, params: &CurveParams) -> Cur
     result
 }
 
+// Same as point_add, but also returns the slope λ and a worked formula for display.
+// The formula is None when either operand is ∞ or the result is ∞ (no slope is computed).
+fn point_add_with_formula(
+    p1: &CurvePoint,
+    p2: &CurvePoint,
+    params: &CurveParams,
+) -> (CurvePoint, Option<String>, Option<String>) {
+    let (a, b) = match (p1, p2) {
+        (CurvePoint::Infinity, _) => return (p2.clone(), None, None),
+        (_, CurvePoint::Infinity) => return (p1.clone(), None, None),
+        (CurvePoint::Finite(a), CurvePoint::Finite(b)) => (a, b),
+    };
+    let p = &params.p;
+    if a.x == b.x {
+        // P == -Q (including doubling a point with y = 0) → ∞
+        if a.y != b.y || a.y.is_zero() {
+            return (CurvePoint::Infinity, None, None);
+        }
+        let (pt, lambda) = apply_double_formula(a, params);
+        let formula = format!(
+            "λ = (3·{x}² + {a}) / (2·{y}) mod {p} = {lambda}\nx₃ = λ² − 2·{x} mod {p} = {x3}\ny₃ = λ·({x} − x₃) − {y} mod {p} = {y3}",
+            x = a.x,
+            y = a.y,
+            a = params.a,
+            p = p,
+            lambda = lambda,
+            x3 = pt.x,
+            y3 = pt.y
+        );
+        return (CurvePoint::Finite(pt), Some(lambda.to_string()), Some(formula));
+    }
+    let (pt, lambda) = apply_add_formula(a, b, params);
+    let formula = format!(
+        "λ = ({y2} − {y1}) / ({x2} − {x1}) mod {p} = {lambda}\nx₃ = λ² − {x1} − {x2} mod {p} = {x3}\ny₃ = λ·({x1} − x₃) − {y1} mod {p} = {y3}",
+        x1 = a.x,
+        y1 = a.y,
+        x2 = b.x,
+        y2 = b.y,
+        p = p,
+        lambda = lambda,
+        x3 = pt.x,
+        y3 = pt.y
+    );
+    (CurvePoint::Finite(pt), Some(lambda.to_string()), Some(formula))
+}
+
 // Returns (result, steps) — intended for small-parameter educational demos only
 pub fn scalar_mul_with_steps(
     k: &BigUint,
@@ -111,9 +151,14 @@ pub fn scalar_mul_with_steps(
         let bit_set = k_copy.bit(0);
         let addend_str = point_to_str(&addend);
 
-        if bit_set {
-            result = point_add(&result, &addend, params);
-        }
+        let (lambda, formula) = if bit_set {
+            let (new_result, lam, form) = point_add_with_formula(&result, &addend, params);
+            result = new_result;
+            (lam, form)
+        } else {
+            (None, None)
+        };
+
         addend = point_add(&addend, &addend, params);
 
         steps.push(ScalarMulStep {
@@ -122,6 +167,8 @@ pub fn scalar_mul_with_steps(
             operation: if bit_set { "double + add" } else { "double" }.to_string(),
             addend_before: addend_str,
             result_after: point_to_str(&result),
+            lambda,
+            formula,
         });
 
         k_copy >>= 1usize;

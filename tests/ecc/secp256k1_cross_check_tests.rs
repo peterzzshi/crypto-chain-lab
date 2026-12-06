@@ -1,6 +1,7 @@
 use encryption_demo::ecc::constants::secp256k1;
 use encryption_demo::ecc::key_generation::keypair_from_hex;
 use encryption_demo::ecc::types::CurvePoint;
+use k256::elliptic_curve::sec1::ToSec1Point;
 
 fn derive_pubkey_native(private_key_hex: &str) -> (String, String) {
     let params = secp256k1();
@@ -16,12 +17,11 @@ fn derive_pubkey_native(private_key_hex: &str) -> (String, String) {
 
 fn derive_pubkey_reference(private_key_hex: &str) -> (String, String) {
     use k256::SecretKey;
-    use k256::elliptic_curve::sec1::ToEncodedPoint;
 
     let bytes = hex::decode(format!("{:0>64}", private_key_hex)).expect("valid hex");
     let sk = SecretKey::from_slice(&bytes).expect("valid key");
     let pk = sk.public_key();
-    let encoded = pk.to_encoded_point(false); // uncompressed: 0x04 || x || y
+    let encoded = pk.to_sec1_point(false); // uncompressed: 0x04 || x || y
     let x = hex::encode(&encoded.x().unwrap()[..]);
     let y = hex::encode(&encoded.y().unwrap()[..]);
     (x, y)

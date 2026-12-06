@@ -136,7 +136,27 @@
                 Bitcoin (BIP-340) and Ethereum (EIP-155). Enter a 256-bit private key as hex.
             </p>
 
-            <div class="param-card" style="background:#111827;border:1px solid #1f2937;border-radius:8px;padding:1rem;margin-bottom:1.5rem;font-size:0.8rem;font-family:monospace;color:#9ca3af;">
+            <!-- Navigation menu -->
+            <div style="display:flex;flex-wrap:wrap;gap:0.75rem;margin-bottom:1.5rem;padding-bottom:1rem;border-bottom:1px solid #374151;">
+                <a href="#secp-keygen"
+                   style="color:#60a5fa;text-decoration:none;padding:0.4rem 0.8rem;background:#1f2937;border-radius:6px;font-size:0.9rem;transition:background 0.2s;">📐
+                    Key Derivation</a>
+                <a href="#secp-ecdsa"
+                   style="color:#60a5fa;text-decoration:none;padding:0.4rem 0.8rem;background:#1f2937;border-radius:6px;font-size:0.9rem;transition:background 0.2s;">✍️
+                    ECDSA</a>
+                <a href="#secp-schnorr"
+                   style="color:#60a5fa;text-decoration:none;padding:0.4rem 0.8rem;background:#1f2937;border-radius:6px;font-size:0.9rem;transition:background 0.2s;">🔏
+                    Schnorr</a>
+                <a href="#secp-bls"
+                   style="color:#60a5fa;text-decoration:none;padding:0.4rem 0.8rem;background:#1f2937;border-radius:6px;font-size:0.9rem;transition:background 0.2s;">🔐
+                    BLS</a>
+                <a href="#secp-mpc"
+                   style="color:#60a5fa;text-decoration:none;padding:0.4rem 0.8rem;background:#1f2937;border-radius:6px;font-size:0.9rem;transition:background 0.2s;">🗝️
+                    MPC</a>
+            </div>
+
+            <div class="param-card" id="secp-keygen"
+                 style="background:#111827;border:1px solid #1f2937;border-radius:8px;padding:1rem;margin-bottom:1.5rem;font-size:0.8rem;font-family:monospace;color:#9ca3af;scroll-margin-top:2rem;">
                 <div style="color:#6b7280;font-size:0.75rem;margin-bottom:0.5rem;font-family:sans-serif;letter-spacing:0.05em;text-transform:uppercase;">Curve Parameters (fixed — SECG SEC 2 v2.0)</div>
                 <div style="display:grid;gap:0.25rem;">
                     <div>p = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF<span style="color:#f87171">FFFFFC2F</span></div>
@@ -183,7 +203,8 @@
             <div id="secp256k1-results" class="results"></div>
 
             <!-- ECDSA Signing sub-section -->
-            <div style="margin-top:2rem;border-top:1px solid #1f2937;padding-top:1.5rem;">
+            <div id="secp-ecdsa"
+                 style="margin-top:2rem;border-top:1px solid #1f2937;padding-top:1.5rem;scroll-margin-top:2rem;">
                 <h3 style="margin-bottom:0.5rem;color:#e5e7eb;">ECDSA Message Signing</h3>
                 <p style="color:#888;font-size:0.9rem;margin-bottom:1rem;">
                     Sign a message with the private key above (RFC 6979 deterministic k).
@@ -239,7 +260,8 @@
             </div>
 
             <!-- Schnorr BIP-340 Signing sub-section -->
-            <div style="margin-top:2rem;border-top:1px solid #1f2937;padding-top:1.5rem;">
+            <div id="secp-schnorr"
+                 style="margin-top:2rem;border-top:1px solid #1f2937;padding-top:1.5rem;scroll-margin-top:2rem;">
                 <h3 style="margin-bottom:0.5rem;color:#e5e7eb;">Schnorr BIP-340 Message Signing</h3>
                 <p style="color:#888;font-size:0.9rem;margin-bottom:1rem;">
                     Sign a message with the private key above using BIP-340 Schnorr signatures (Bitcoin Taproot).
@@ -293,7 +315,8 @@
             </div>
 
             <!-- BLS12-381 Sign sub-section -->
-            <div style="margin-top:2rem;border-top:1px solid #1f2937;padding-top:1.5rem;">
+            <div id="secp-bls"
+                 style="margin-top:2rem;border-top:1px solid #1f2937;padding-top:1.5rem;scroll-margin-top:2rem;">
                 <h3 style="margin-bottom:0.5rem;color:#e5e7eb;">BLS12-381 Message Signing</h3>
                 <p style="color:#888;font-size:0.9rem;margin-bottom:1rem;">
                     Sign a message with the private key above using BLS signatures (Boneh-Lynn-Shacham)
@@ -363,7 +386,8 @@
             </div>
 
             <!-- MPC / Shamir 2-of-3 sub-section -->
-            <div style="margin-top:2rem;border-top:1px solid #1f2937;padding-top:1.5rem;">
+            <div id="secp-mpc"
+                 style="margin-top:2rem;border-top:1px solid #1f2937;padding-top:1.5rem;scroll-margin-top:2rem;">
                 <h3 style="margin-bottom:0.5rem;color:#e5e7eb;">Shamir 2-of-3 Threshold Signing</h3>
                 <p style="color:#888;font-size:0.9rem;margin-bottom:1rem;">
                     Splits the private key into 3 shares using a degree-1 polynomial f(x) = d + a₁x mod n over the

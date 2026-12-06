@@ -1,15 +1,12 @@
 use crate::keccak256::keccak256;
-use crate::sha256::{compress_block, preprocess_message, words_to_hex, INITIAL_HASH};
+use crate::sha256::{INITIAL_HASH, compress_block, preprocess_message, words_to_hex};
 
 pub fn hash_bytes(data: &[u8], algo: &str) -> String {
     match algo {
         "keccak256" => hex::encode(keccak256(data)),
         _ => {
             let processed = preprocess_message(data);
-            let state = processed
-                .blocks
-                .iter()
-                .fold(INITIAL_HASH, |s, block| compress_block(s, block, false));
+            let state = processed.blocks.iter().fold(INITIAL_HASH, compress_block);
             words_to_hex(&state)
         }
     }

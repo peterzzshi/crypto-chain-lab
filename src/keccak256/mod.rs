@@ -33,11 +33,17 @@ fn squeeze(state: &State) -> [u8; 32] {
 }
 
 fn fmt_state_lanes(state: &State) -> Vec<String> {
-    state
-        .iter()
-        .enumerate()
-        .map(|(i, lane)| format!("A[{},{}] = {:016x}", i % 5, i / 5, lane))
-        .collect()
+    let mut matrix = vec![String::from(
+        "     x=0           x=1           x=2           x=3           x=4",
+    )];
+    for y in 0..5 {
+        let mut row = format!("y={}: ", y);
+        for x in 0..5 {
+            row.push_str(&format!("{:016x}  ", state[x + 5 * y]));
+        }
+        matrix.push(row);
+    }
+    matrix
 }
 
 pub fn keccak256(message: &[u8]) -> [u8; 32] {
@@ -62,7 +68,11 @@ pub fn keccak256_with_steps(message: &[u8]) -> ([u8; 32], Vec<Keccak256Step>) {
     let padded = pad(message);
 
     let step_num = &mut 1u32;
-    let next = |n: &mut u32| { let v = *n; *n += 1; v };
+    let next = |n: &mut u32| {
+        let v = *n;
+        *n += 1;
+        v
+    };
 
     // Step: input + padding
     let pad_hex: Vec<String> = padded
@@ -128,10 +138,22 @@ pub fn keccak256_with_steps(message: &[u8]) -> ([u8; 32], Vec<Keccak256Step>) {
         let snapshots = keccak_f1600_with_steps(&mut state);
 
         let group_labels = [
-            ("Rounds 1–6", "θ→ρπ→χ→ι applied 6 times. θ diffuses each lane across its column; ρπ rotates and rearranges lanes; χ applies the only non-linear step; ι breaks symmetry with a round constant."),
-            ("Rounds 7–12", "Second group of 6 rounds. Avalanche effect is already strong — flipping one input bit will have changed roughly half of all 1600 state bits by now."),
-            ("Rounds 13–18", "Third group. The full 24-round count is chosen conservatively: the best known attacks require ≥ 6 rounds to find any structural distinguisher."),
-            ("Rounds 19–24", "Final 6 rounds complete the Keccak-f[1600] permutation. The first 256 bits of the resulting state are the hash output."),
+            (
+                "Rounds 1–6",
+                "θ→ρπ→χ→ι applied 6 times. θ diffuses each lane across its column; ρπ rotates and rearranges lanes; χ applies the only non-linear step; ι breaks symmetry with a round constant.",
+            ),
+            (
+                "Rounds 7–12",
+                "Second group of 6 rounds. Avalanche effect is already strong — flipping one input bit will have changed roughly half of all 1600 state bits by now.",
+            ),
+            (
+                "Rounds 13–18",
+                "Third group. The full 24-round count is chosen conservatively: the best known attacks require ≥ 6 rounds to find any structural distinguisher.",
+            ),
+            (
+                "Rounds 19–24",
+                "Final 6 rounds complete the Keccak-f[1600] permutation. The first 256 bits of the resulting state are the hash output.",
+            ),
         ];
 
         for (i, snap) in snapshots.iter().enumerate() {

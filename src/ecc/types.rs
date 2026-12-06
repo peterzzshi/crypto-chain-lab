@@ -33,6 +33,8 @@ pub struct ScalarMulStep {
     pub operation: String,
     pub addend_before: String,
     pub result_after: String,
+    pub lambda: Option<String>,
+    pub formula: Option<String>,
 }
 
 pub struct EcdsaSignature {

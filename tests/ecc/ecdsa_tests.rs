@@ -70,7 +70,10 @@ fn mutated_signature_r_fails() {
     let kp = keypair_from_hex(TEST_KEY, &params).unwrap();
     let h = hash("authentic");
     let sig = sign(&h, &kp.private_key, &params).unwrap();
-    let bad_sig = EcdsaSignature { r: sig.r + BigUint::from(1u32), s: sig.s };
+    let bad_sig = EcdsaSignature {
+        r: sig.r + BigUint::from(1u32),
+        s: sig.s,
+    };
     assert!(!verify(&h, &bad_sig, &kp.public_key, &params));
 }
 
@@ -81,15 +84,16 @@ fn mutated_signature_s_fails() {
     let kp = keypair_from_hex(TEST_KEY, &params).unwrap();
     let h = hash("authentic");
     let sig = sign(&h, &kp.private_key, &params).unwrap();
-    let bad_sig = EcdsaSignature { r: sig.r, s: sig.s + BigUint::from(1u32) };
+    let bad_sig = EcdsaSignature {
+        r: sig.r,
+        s: sig.s + BigUint::from(1u32),
+    };
     assert!(!verify(&h, &bad_sig, &kp.public_key, &params));
 }
 
 #[test]
 fn cross_check_against_k256_crate() {
-    use k256::{
-        ecdsa::{SigningKey, VerifyingKey},
-    };
+    use k256::ecdsa::{SigningKey, VerifyingKey};
     let params = secp256k1();
     let kp = keypair_from_hex(TEST_KEY, &params).unwrap();
     let h = hash("cross-check");
@@ -110,9 +114,7 @@ fn cross_check_against_k256_crate() {
     s_bytes[32 - sb.len()..].copy_from_slice(&sb);
 
     let k256_sig = k256::ecdsa::Signature::from_scalars(r_bytes, s_bytes).unwrap();
-    // k256 ECDSA verify expects the pre-hashed message bytes
-    use k256::ecdsa::signature::DigestVerifier;
-    use sha2::Sha256 as K256Sha256;
-    let digest = <K256Sha256 as sha2::Digest>::new_with_prefix(b"cross-check");
-    assert!(verifying_key.verify_digest(digest, &k256_sig).is_ok());
+    // Verify against the same SHA-256 digest our implementation signed
+    use k256::ecdsa::signature::hazmat::PrehashVerifier;
+    assert!(verifying_key.verify_prehash(&h, &k256_sig).is_ok());
 }

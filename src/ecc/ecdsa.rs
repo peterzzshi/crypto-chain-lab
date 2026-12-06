@@ -79,11 +79,9 @@ fn rfc6979_k(privkey: &BigUint, msg_hash: &[u8], n: &BigUint) -> BigUint {
 
 // Fermat's little theorem: a^(n-2) mod n — only correct when n is prime.
 // For ECDSA this is always the secp256k1 group order, which is prime.
-fn inv_mod_n(a: &BigUint, n: &BigUint) -> Option<BigUint> {
-    if a.is_zero() {
-        return None;
-    }
-    Some(a.modpow(&(n - BigUint::from(2u32)), n))
+fn inv_mod_n(a: &BigUint, n: &BigUint) -> BigUint {
+    assert!(!a.is_zero(), "inv_mod_n: zero has no inverse");
+    a.modpow(&(n - BigUint::from(2u32)), n)
 }
 
 pub fn sign(msg_hash: &[u8], private_key: &BigUint, params: &CurveParams) -> Option<EcdsaSignature> {
@@ -97,7 +95,7 @@ pub fn sign(msg_hash: &[u8], private_key: &BigUint, params: &CurveParams) -> Opt
         return None;
     }
     let z = BigUint::from_bytes_be(msg_hash) % n;
-    let k_inv = inv_mod_n(&k, n)?;
+    let k_inv = inv_mod_n(&k, n);
     let s = (&k_inv * (z + &r * private_key)) % n;
     if s.is_zero() {
         return None;
@@ -105,12 +103,7 @@ pub fn sign(msg_hash: &[u8], private_key: &BigUint, params: &CurveParams) -> Opt
     Some(EcdsaSignature { r, s })
 }
 
-pub fn verify(
-    msg_hash: &[u8],
-    sig: &EcdsaSignature,
-    public_key: &CurvePoint,
-    params: &CurveParams,
-) -> bool {
+pub fn verify(msg_hash: &[u8], sig: &EcdsaSignature, public_key: &CurvePoint, params: &CurveParams) -> bool {
     let n = &params.n;
     if sig.r.is_zero() || sig.r >= *n || sig.s.is_zero() || sig.s >= *n {
         return false;
@@ -120,10 +113,7 @@ pub fn verify(
         CurvePoint::Infinity => return false,
     };
     let z = BigUint::from_bytes_be(msg_hash) % n;
-    let s_inv = match inv_mod_n(&sig.s, n) {
-        Some(v) => v,
-        None => return false,
-    };
+    let s_inv = inv_mod_n(&sig.s, n);
     let u1 = (&z * &s_inv) % n;
     let u2 = (&sig.r * &s_inv) % n;
     let result = point_add(

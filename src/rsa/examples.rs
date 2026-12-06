@@ -1,6 +1,6 @@
 use super::algorithm::{
-    decrypt, encrypt, generate_keypair, is_valid_message_size, number_to_text, text_to_number,
-    validate_primes, RsaDemoResult, RsaKeyPairResult, RsaStep,
+    RsaDemoResult, RsaKeyPairResult, RsaStep, decrypt, encrypt, generate_keypair, is_valid_message_size,
+    number_to_text, text_to_number, validate_primes,
 };
 use num_bigint::BigUint;
 use num_traits::One;
@@ -12,8 +12,7 @@ fn parse_prime_str(s: &str) -> Result<BigUint, String> {
     } else {
         (s, 10u32)
     };
-    BigUint::parse_bytes(digits.as_bytes(), radix)
-        .ok_or_else(|| format!("'{}' is not a valid integer", s))
+    BigUint::parse_bytes(digits.as_bytes(), radix).ok_or_else(|| format!("'{}' is not a valid integer", s))
 }
 
 fn parse_message_str(s: &str) -> BigUint {
@@ -40,12 +39,7 @@ fn rsa_error(msg: String, orig: String, message_number: String) -> RsaDemoResult
     }
 }
 
-fn run_rsa_demo_internal(
-    message_text: Option<&str>,
-    message_number: BigUint,
-    p: BigUint,
-    q: BigUint,
-) -> RsaDemoResult {
+fn run_rsa_demo_internal(message_text: Option<&str>, message_number: BigUint, p: BigUint, q: BigUint) -> RsaDemoResult {
     let mut steps = Vec::new();
     let orig_msg = message_text
         .map(|s| s.to_string())
@@ -101,7 +95,7 @@ fn run_rsa_demo_internal(
         step_number: 4,
         title: "Public Exponent".to_string(),
         description: "Choose e coprime to φ(n), typically 65537".to_string(),
-        formula: format!("gcd(e, φ(n)) = 1"),
+        formula: "gcd(e, φ(n)) = 1".to_string(),
         result: format!("e = {}", e),
     });
 
@@ -222,59 +216,4 @@ pub fn run_rsa_demo_text_struct(text: &str, p: &str, q: &str) -> RsaDemoResult {
         Some(number) => run_rsa_demo_internal(Some(text), number, p, q),
         None => rsa_error("Empty text".to_string(), text.to_string(), "0".to_string()),
     }
-}
-
-// ============================================================================
-// Terminal Display Helpers - Format structured data for printing
-// ============================================================================
-
-pub fn format_rsa_demo(result: &RsaDemoResult) -> String {
-    let mut output = String::new();
-
-    output.push_str("🔐 RSA Encryption Demo\n");
-    output.push_str(&format!("Original message: {}\n", result.original_message));
-    output.push_str(&format!("Message number: {}\n", result.message_number));
-
-    if let Some(err) = &result.error {
-        output.push_str(&format!("\n❌ Error: {}\n", err));
-        return output;
-    }
-
-    if let Some(kp) = &result.key_pair {
-        output.push_str(&format!("\nPrimes: p = {}, q = {}\n", kp.p, kp.q));
-        output.push_str(&format!("n = {}, e = {}, d = {}, φ(n) = {}\n", kp.n, kp.e, kp.d, kp.phi_n));
-    }
-
-    output.push_str(&format!("\nEncrypted: {}\n", result.ciphertext));
-    output.push_str(&format!("Decrypted: {}\n", result.decrypted_number));
-
-    if let Some(dec_text) = &result.decrypted_text {
-        output.push_str(&format!("Decrypted text: {}\n", dec_text));
-    }
-
-    output.push_str(&format!("\n{}\n", if result.success { "✅ Success!" } else { "❌ Failed!" }));
-
-    output.push_str("\n=== Steps ===\n");
-    for step in &result.steps {
-        output.push_str(&format!("\n{}. {}\n", step.step_number, step.title));
-        output.push_str(&format!("   {}\n", step.description));
-        output.push_str(&format!("   Formula: {}\n", step.formula));
-        output.push_str(&format!("   Result: {}\n", step.result));
-    }
-
-    output
-}
-
-// ============================================================================
-// Legacy Terminal API - Kept for backward compatibility with main.rs
-// ============================================================================
-
-pub fn run_rsa_demo(message: &str, p: &str, q: &str) {
-    let result = run_rsa_demo_struct(message, p, q);
-    print!("{}", format_rsa_demo(&result));
-}
-
-pub fn run_rsa_demo_text(text: &str, p: &str, q: &str) {
-    let result = run_rsa_demo_text_struct(text, p, q);
-    print!("{}", format_rsa_demo(&result));
 }

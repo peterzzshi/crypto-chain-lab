@@ -42,7 +42,6 @@ pub fn mine(
         ],
     });
 
-    // Show first 3 failed attempts explicitly for educational value
     let mut nonce: u64 = 0;
 
     loop {
@@ -55,7 +54,9 @@ pub fn mine(
                 title: format!("Block Mined — nonce = {nonce}"),
                 description: format!(
                     "Valid hash found after {} attempt(s). The hash starts with {} zero(s), satisfying difficulty {}.",
-                    nonce + 1, difficulty, difficulty
+                    nonce + 1,
+                    difficulty,
+                    difficulty
                 ),
                 data: vec![
                     format!("Nonce:  {}", nonce),
@@ -63,19 +64,36 @@ pub fn mine(
                     format!("header: {}{}{}{}{}", index, timestamp, data, previous_hash, nonce),
                 ],
             });
-            return MineResult { hash, nonce, capped: false, steps };
+            return MineResult {
+                hash,
+                nonce,
+                capped: false,
+                steps,
+            };
         }
 
-        if steps.len() < 4 {
+        // Show first 5 failed attempts, then collapse until success
+        if steps.len() < 6 {
             let step_num = steps.len() as u32 + 1;
+            let leading_zeros = hash.chars().take_while(|&c| c == '0').count();
             steps.push(MineStep {
                 step_number: step_num,
-                title: format!("Attempt nonce = {nonce} — hash mismatch"),
-                description: "Hash does not start with the required zero prefix. Increment nonce and try again.".to_string(),
+                title: format!("Attempt {} — nonce = {}", nonce + 1, nonce),
+                description: format!(
+                    "Hash has {} leading zero(s), need {}. Increment nonce and retry.",
+                    leading_zeros, difficulty
+                ),
                 data: vec![
                     format!("Nonce: {}", nonce),
-                    format!("Hash:  {} ✗", hash),
+                    format!("Hash:  {} ✗ ({} leading zeros)", hash, leading_zeros),
                 ],
+            });
+        } else if steps.len() == 6 {
+            steps.push(MineStep {
+                step_number: steps.len() as u32 + 1,
+                title: "Attempts 6+ continuing...".to_string(),
+                description: "Mining in progress. Trying sequential nonces until a valid hash is found.".to_string(),
+                data: vec![format!("Current nonce: {}", nonce)],
             });
         }
 
@@ -91,7 +109,12 @@ pub fn mine(
             });
             // The hash at this nonce does not meet the difficulty target.
             let invalid_hash = hash_block_header(index, timestamp, data, previous_hash, nonce, hash_algo);
-            return MineResult { hash: invalid_hash, nonce, capped: true, steps };
+            return MineResult {
+                hash: invalid_hash,
+                nonce,
+                capped: true,
+                steps,
+            };
         }
     }
 }

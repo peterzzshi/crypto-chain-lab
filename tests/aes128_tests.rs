@@ -1,5 +1,5 @@
-use encryption_demo::aes128::{decrypt_block, encrypt_block};
 use encryption_demo::aes128::run_aes128_demo;
+use encryption_demo::aes128::{decrypt_block, encrypt_block};
 
 fn hex_to_bytes16(s: &str) -> [u8; 16] {
     let mut out = [0u8; 16];
@@ -70,8 +70,12 @@ fn aes128_demo_reports_success_and_matches_cipher_primitives() {
     assert!(result.success, "demo should verify decrypt(encrypt(p)) == p");
     assert_eq!(result.ciphertext_hex, "69c4e0d86a7b0430d8cdb78070b4c55a");
     assert_eq!(result.decrypted_hex, result.plaintext_hex);
-    // Key schedule + initial AddRoundKey + 10 rounds + verification = 13 steps.
-    assert_eq!(result.steps.len(), 13);
+    // Key schedule + initial AddRoundKey + rounds 1, 2, 10 (4 sub-steps each)
+    // + rounds 3-9 (1 collapsed step each) + verification = 22 steps.
+    assert_eq!(result.steps.len(), 22);
+    for (i, step) in result.steps.iter().enumerate() {
+        assert_eq!(step.step_number, i as u32 + 1, "step numbers must be sequential");
+    }
 }
 
 #[test]
@@ -82,7 +86,10 @@ fn aes128_demo_step_titles_cover_all_rounds() {
     let result = run_aes128_demo(&plaintext, &key);
     assert_eq!(result.steps[0].title, "Key Schedule");
     assert_eq!(result.steps[1].title, "Initial AddRoundKey (Round 0)");
-    assert!(result.steps[10].title.starts_with("Round 9"));
-    assert!(result.steps[11].title.starts_with("Round 10"));
-    assert_eq!(result.steps[12].title, "Decryption Verification");
+    assert_eq!(result.steps[2].title, "Round 1: SubBytes");
+    assert_eq!(result.steps[10].title, "Round 3 (collapsed)");
+    assert_eq!(result.steps[16].title, "Round 9 (collapsed)");
+    assert_eq!(result.steps[17].title, "Round 10: SubBytes");
+    assert_eq!(result.steps[20].title, "Round 10: AddRoundKey");
+    assert_eq!(result.steps[21].title, "Decryption Verification");
 }

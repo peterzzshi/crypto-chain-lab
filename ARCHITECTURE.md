@@ -6,8 +6,8 @@ Design decisions and tradeoffs for `crypto-chain-lab`.
 
 ## Module structure
 
-Each algorithm is a self-contained module: `types`, `constants`, `math_utils`, core logic, `demo`
-(CLI output), and `mod.rs` re-exporting the public surface. The `wasm/` module is a thin
+Each algorithm is a self-contained module: `types`, `constants`, `math_utils`, core logic, `examples`
+(step-by-step demo output as structs), and `mod.rs` re-exporting the public surface. The `wasm/` module is a thin
 translation layer that serialises Rust types to JSON for the TypeScript UI — it owns no business
 logic.
 
@@ -134,7 +134,7 @@ correctly demonstrates the RSA correctness property.
 
 Modular inverse for key generation uses the extended Euclidean algorithm. Primality testing uses
 deterministic Miller-Rabin with the 12 witnesses that cover all `n < 3.3 × 10^24` (Pomerance et
-al. 1993) — sufficient for the small primes the demo accepts as CLI input.
+al. 1993) — sufficient for the small primes the demo accepts as input.
 
 ---
 

@@ -23,9 +23,15 @@ fn mine_nonce_zero_or_higher() {
 #[test]
 fn mine_steps_structure_within_bounds() {
     let result = mine(0, 1_000_000, "data", &"0".repeat(64), 1, "sha256");
-    // 2 header steps + up to 3 failed-attempt steps + 1 success step = max 6
-    assert!(result.steps.len() >= 3, "must have at least header + success steps");
-    assert!(result.steps.len() <= 6, "at most 2 header + 3 failed + 1 success");
+    // 1 header step + up to 5 failed attempts + 1 "continuing" step + 1 success step = max 8
+    assert!(result.steps.len() >= 2, "must have at least header + success steps");
+    assert!(
+        result.steps.len() <= 8,
+        "at most 1 header + 5 failed + 1 continuing + 1 success"
+    );
+    for (i, step) in result.steps.iter().enumerate() {
+        assert_eq!(step.step_number, i as u32 + 1, "step numbers must be sequential");
+    }
 }
 
 #[test]
