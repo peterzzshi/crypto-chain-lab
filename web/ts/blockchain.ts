@@ -213,7 +213,7 @@ export const startChain = (): void => {
 
 const miningWorker: Worker | null = (() => {
     try {
-        return new Worker(new URL('../js/mining.worker.js', import.meta.url), { type: 'module' });
+        return new Worker(new URL('./mining.worker.ts', import.meta.url), { type: 'module' });
     } catch {
         return null;
     }

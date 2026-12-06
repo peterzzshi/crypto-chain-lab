@@ -18,14 +18,15 @@ target
 
 # Node.js
 node_modules/
-web/node_modules/
-
-# TypeScript build output (generated from web/ts/*.ts)
-web/js/
-
-# Trunk build output
 web/dist/
+
+# Build artifacts
 web/pkg/
+web/js/
+*.wasm
+*.js.map
+.DS_Store
+web/node_modules/
 
 # CodeGraph index
 .codegraph/

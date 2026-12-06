@@ -26,21 +26,22 @@ jobs:
         with:
           targets: wasm32-unknown-unknown
 
-      - name: Install wasm-bindgen-cli
-        run: cargo install --locked wasm-bindgen-cli
+      - name: Install wasm-pack
+        run: curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
 
-      - name: Install SWC
-        run: |
-          curl -fsSL https://github.com/swc-project/swc/releases/download/v1.9.3/swc-linux-x64-gnu \
-            -o /usr/local/bin/swc && chmod +x /usr/local/bin/swc
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
 
-      - name: Install trunk
-        run: |
-          curl -fsSL https://github.com/thedodd/trunk/releases/download/v0.21.14/trunk-x86_64-unknown-linux-gnu.tar.gz \
-            | tar xz -C /usr/local/bin
+      - name: Install dependencies
+        run: npm ci
 
-      - name: Build
-        run: trunk build --release
+      - name: Build WASM
+        run: wasm-pack build --target web --out-dir web/pkg
+
+      - name: Build with Vite
+        run: npm run build
 
       - name: Setup Pages
         uses: actions/configure-pages@v4

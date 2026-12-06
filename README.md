@@ -48,10 +48,21 @@ The following extension is planned but requires a study phase before implementat
 
 **Local:**
 ```bash
-trunk build
-python3 -m http.server 8080 --directory web/dist
+# Build WASM module
+wasm-pack build --target web --out-dir web/pkg
+
+# Start dev server
+npm run dev
 ```
-Then open http://localhost:8080
+Then open http://localhost:3000/crypto-chain-lab/
+
+### Production build
+
+```bash
+wasm-pack build --target web --out-dir web/pkg
+npm run build
+# Output: web/dist/
+```
 
 ### CLI demos
 
