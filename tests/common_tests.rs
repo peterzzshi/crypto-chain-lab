@@ -1,5 +1,4 @@
-mod common;
-use encryption_demo::common::validation::{is_printable_ascii, validate_message_length, validate_non_empty_message};
+use crypto_chain_lab::common::validation::{is_printable_ascii, validate_message_length, validate_non_empty_message};
 
 #[test]
 fn test_validate_non_empty_message() {

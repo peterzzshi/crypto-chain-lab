@@ -15,7 +15,7 @@ let wasm: WasmModule | null = null;
 
 const initWasm = async (): Promise<void> => {
     if (wasm) return;
-    const mod = await import('../pkg/encryption_demo.js') as unknown as WasmModule;
+    const mod = await import('../pkg/crypto_chain_lab.js') as unknown as WasmModule;
     await mod.default();
     wasm = mod;
 };

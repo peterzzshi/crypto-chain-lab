@@ -1,5 +1,5 @@
-use encryption_demo::rsa::generate_keypair;
-use encryption_demo::rsa::is_prime;
+use crypto_chain_lab::rsa::generate_keypair;
+use crypto_chain_lab::rsa::is_prime;
 use num_bigint::BigUint;
 
 fn b(n: u64) -> BigUint {

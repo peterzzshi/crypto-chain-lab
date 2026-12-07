@@ -1,6 +1,6 @@
-use encryption_demo::blockchain::chain::{create_genesis, mine_next_block, tamper_block, validate_chain};
+use crypto_chain_lab::blockchain::chain::{create_genesis, mine_next_block, tamper_block, validate_chain};
 
-fn genesis() -> encryption_demo::blockchain::types::Chain {
+fn genesis() -> crypto_chain_lab::blockchain::types::Chain {
     create_genesis("sha256", 1, 1_000_000).chain.unwrap()
 }
 
@@ -14,7 +14,7 @@ fn genesis_block_has_index_zero() {
 
 #[test]
 fn genesis_hash_meets_difficulty() {
-    use encryption_demo::blockchain::hash::meets_difficulty;
+    use crypto_chain_lab::blockchain::hash::meets_difficulty;
     let chain = genesis();
     assert!(meets_difficulty(&chain.blocks[0].hash, 1));
 }
@@ -74,7 +74,7 @@ fn fresh_genesis_is_valid() {
 
 #[test]
 fn empty_chain_is_invalid() {
-    use encryption_demo::blockchain::types::Chain;
+    use crypto_chain_lab::blockchain::types::Chain;
     let v = validate_chain(&Chain { blocks: vec![] });
     assert!(!v.valid);
 }

@@ -1,4 +1,4 @@
-use encryption_demo::rsa::{is_prime, mod_inverse, mod_pow};
+use crypto_chain_lab::rsa::{is_prime, mod_inverse, mod_pow};
 use num_bigint::BigUint;
 use num_traits::Zero;
 

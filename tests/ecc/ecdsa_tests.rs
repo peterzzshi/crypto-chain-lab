@@ -1,4 +1,4 @@
-use encryption_demo::ecc::{
+use crypto_chain_lab::ecc::{
     constants::secp256k1,
     ecdsa::{sign, verify},
     key_generation::keypair_from_hex,

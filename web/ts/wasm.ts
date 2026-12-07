@@ -1,5 +1,5 @@
-import { getElement } from './utils.ts';
-import { renderError } from './ui.ts';
+import {getElement} from './utils.ts';
+import {renderError} from './ui.ts';
 
 type WasmModule = {
     readonly default: () => Promise<void>;
@@ -111,7 +111,7 @@ export const mpcShamirDemo = (privateKeyHex: string, message: string): string =>
 
 export const initWasm = async (): Promise<boolean> => {
     try {
-        const wasm = await import('../pkg/encryption_demo.js') as unknown as WasmModule;
+        const wasm = await import('../pkg/crypto_chain_lab.js') as unknown as WasmModule;
         await wasm.default();
         wasmState.initialise(wasm);
         console.log('WASM loaded successfully!');

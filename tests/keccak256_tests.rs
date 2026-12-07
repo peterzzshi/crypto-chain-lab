@@ -1,4 +1,4 @@
-use encryption_demo::keccak256::keccak256;
+use crypto_chain_lab::keccak256::keccak256;
 
 #[test]
 fn keccak256_empty_string_known_vector() {
@@ -36,5 +36,9 @@ fn keccak256_not_sha3_256() {
     let keccak = keccak256(b"abc");
     // SHA3-256("abc") = 3a985da74fe225b2045c172d6bd390bd855f086e3e9d525b46bfe24511431532
     let sha3_hex = "3a985da74fe225b2045c172d6bd390bd855f086e3e9d525b46bfe24511431532";
-    assert_ne!(hex::encode(keccak), sha3_hex, "Keccak-256 and SHA3-256 must produce different digests");
+    assert_ne!(
+        hex::encode(keccak),
+        sha3_hex,
+        "Keccak-256 and SHA3-256 must produce different digests"
+    );
 }

@@ -1,6 +1,6 @@
-use encryption_demo::ecc::constants::weierstrass_demo;
-use encryption_demo::ecc::math_utils::{point_add, point_double};
-use encryption_demo::ecc::types::{AffinePoint, CurvePoint};
+use crypto_chain_lab::ecc::constants::weierstrass_demo;
+use crypto_chain_lab::ecc::math_utils::{point_add, point_double};
+use crypto_chain_lab::ecc::types::{AffinePoint, CurvePoint};
 use num_bigint::BigUint;
 
 fn pt(x: u32, y: u32) -> CurvePoint {
@@ -52,7 +52,7 @@ fn point_add_distinct_gives_known_result() {
 #[test]
 fn n_times_g_is_point_at_infinity() {
     // Any n*G where n = curve order should be infinity
-    use encryption_demo::ecc::math_utils::scalar_mul;
+    use crypto_chain_lab::ecc::math_utils::scalar_mul;
     let params = weierstrass_demo();
     let g = AffinePoint {
         x: BigUint::from(2u32),

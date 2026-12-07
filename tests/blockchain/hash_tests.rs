@@ -1,4 +1,4 @@
-use encryption_demo::blockchain::hash::{hash_block_header, meets_difficulty};
+use crypto_chain_lab::blockchain::hash::{hash_block_header, meets_difficulty};
 
 #[test]
 fn sha256_hash_is_64_hex_chars() {

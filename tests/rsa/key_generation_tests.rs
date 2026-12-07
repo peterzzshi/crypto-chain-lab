@@ -1,4 +1,4 @@
-use encryption_demo::rsa::generate_keypair;
+use crypto_chain_lab::rsa::generate_keypair;
 use num_bigint::BigUint;
 
 fn b(n: u64) -> BigUint {

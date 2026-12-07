@@ -1,4 +1,4 @@
-use encryption_demo::ecc::math_utils::field_inv;
+use crypto_chain_lab::ecc::math_utils::field_inv;
 use num_bigint::BigUint;
 use num_traits::{One, Zero};
 

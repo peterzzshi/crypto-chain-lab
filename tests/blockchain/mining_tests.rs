@@ -1,4 +1,4 @@
-use encryption_demo::blockchain::mining::mine;
+use crypto_chain_lab::blockchain::mining::mine;
 
 #[test]
 fn mine_produces_hash_meeting_difficulty_1() {
@@ -36,7 +36,7 @@ fn mine_steps_structure_within_bounds() {
 
 #[test]
 fn mine_hash_matches_recomputed_header() {
-    use encryption_demo::blockchain::hash::hash_block_header;
+    use crypto_chain_lab::blockchain::hash::hash_block_header;
     let result = mine(5, 9999, "payload", "prevhash", 1, "sha256");
     let recomputed = hash_block_header(5, 9999, "payload", "prevhash", result.nonce, "sha256");
     assert_eq!(result.hash, recomputed);

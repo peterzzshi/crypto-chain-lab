@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite';
+import {defineConfig} from 'vite';
 
 export default defineConfig({
   base: '/crypto-chain-lab/',
@@ -14,6 +14,6 @@ export default defineConfig({
     }
   },
   optimizeDeps: {
-    exclude: ['encryption_demo']
+    exclude: ['crypto_chain_lab']
   }
 });

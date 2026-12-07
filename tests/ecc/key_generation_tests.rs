@@ -1,6 +1,6 @@
-use encryption_demo::ecc::constants::weierstrass_demo;
-use encryption_demo::ecc::key_generation::keypair_from_scalar;
-use encryption_demo::ecc::types::CurvePoint;
+use crypto_chain_lab::ecc::constants::weierstrass_demo;
+use crypto_chain_lab::ecc::key_generation::keypair_from_scalar;
+use crypto_chain_lab::ecc::types::CurvePoint;
 use num_bigint::BigUint;
 
 #[test]

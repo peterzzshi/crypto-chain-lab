@@ -1,6 +1,6 @@
-use encryption_demo::rsa::{decrypt, encrypt};
-use encryption_demo::rsa::generate_keypair;
-use encryption_demo::rsa::{number_to_text, text_to_number};
+use crypto_chain_lab::rsa::generate_keypair;
+use crypto_chain_lab::rsa::{decrypt, encrypt};
+use crypto_chain_lab::rsa::{number_to_text, text_to_number};
 use num_bigint::BigUint;
 
 fn b(n: u64) -> BigUint {

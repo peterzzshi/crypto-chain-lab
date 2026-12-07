@@ -1,6 +1,6 @@
-use encryption_demo::ecc::constants::secp256k1;
-use encryption_demo::ecc::key_generation::keypair_from_hex;
-use encryption_demo::ecc::types::CurvePoint;
+use crypto_chain_lab::ecc::constants::secp256k1;
+use crypto_chain_lab::ecc::key_generation::keypair_from_hex;
+use crypto_chain_lab::ecc::types::CurvePoint;
 use k256::elliptic_curve::sec1::ToSec1Point;
 
 fn derive_pubkey_native(private_key_hex: &str) -> (String, String) {

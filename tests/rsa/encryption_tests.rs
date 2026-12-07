@@ -1,5 +1,5 @@
-use encryption_demo::rsa::{decrypt, encrypt};
-use encryption_demo::rsa::{RsaPrivateKey, RsaPublicKey};
+use crypto_chain_lab::rsa::{RsaPrivateKey, RsaPublicKey};
+use crypto_chain_lab::rsa::{decrypt, encrypt};
 use num_bigint::BigUint;
 
 fn b(n: u64) -> BigUint {

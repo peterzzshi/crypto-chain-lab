@@ -6,8 +6,7 @@ description = "Interactive demos of cryptographic primitives and blockchain cons
 license = "MIT"
 
 [lib]
-name = "encryption_demo"
-path = "src/lib.rs"
+name = "crypto_chain_lab"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]

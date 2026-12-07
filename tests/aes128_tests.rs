@@ -1,5 +1,5 @@
-use encryption_demo::aes128::run_aes128_demo;
-use encryption_demo::aes128::{decrypt_block, encrypt_block};
+use crypto_chain_lab::aes128::run_aes128_demo;
+use crypto_chain_lab::aes128::{decrypt_block, encrypt_block};
 
 fn hex_to_bytes16(s: &str) -> [u8; 16] {
     let mut out = [0u8; 16];

@@ -1,4 +1,4 @@
-use encryption_demo::rsa::{number_to_text, text_to_number};
+use crypto_chain_lab::rsa::{number_to_text, text_to_number};
 use num_bigint::BigUint;
 
 #[test]
